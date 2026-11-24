@@ -1977,6 +1977,17 @@
   .plan-cta.is-primary:hover {
     background: #aa280e;
   }
+  /* A plan that can't be bought yet */
+  .plan-cta.is-disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .plan-cta.is-disabled:hover {
+    background: transparent;
+  }
+  .plan-cta.is-primary.is-disabled:hover {
+    background: #d03011;
+  }
   .addon {
     display: flex;
     flex-wrap: wrap;
