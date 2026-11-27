@@ -22,6 +22,36 @@ variable "rate_limit_global" {
   default     = 500
 }
 
+variable "rate_limit_pro_monthly" {
+  description = "Tests one Pro user may start per calendar month (UTC). Each country in a run is one test."
+  type        = number
+  default     = 100
+}
+
+variable "clerk_issuer" {
+  description = "Clerk Frontend API URL: the issuer of session tokens. Development and production instances differ."
+  type        = string
+  default     = "https://clerk.testglobally.com"
+}
+
+variable "clerk_authorized_parties" {
+  description = "Site origins allowed to send Clerk session tokens."
+  type        = list(string)
+  default     = ["https://testglobally.com", "http://localhost:5173"]
+}
+
+variable "site_url" {
+  description = "Where Stripe sends people back to after checkout or billing, when the request doesn't say which allowed site it came from."
+  type        = string
+  default     = "https://testglobally.com"
+}
+
+variable "stripe_price_id" {
+  description = "The Stripe price of the monthly Pro plan. Test and live mode have different IDs."
+  type        = string
+  default     = "price_1Ug6kdRtcMJnr6T05waqXpZT"
+}
+
 variable "budget_alert_email" {
   description = "Where to send the daily AWS budget alert. Left empty, no budget is created."
   type        = string

@@ -2,6 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BR, DE, IN, US } from 'country-flag-icons/react/3x2';
 import './guide';
+import { useAuth, useClerk } from '@clerk/react';
+import { AccountButton, AccountProvider, goToBilling, usePlan } from './account';
 import { Logo } from './logo';
 import './styles.css';
 
@@ -38,7 +40,7 @@ const PLANS: Plan[] = [
     tagline: 'Every country, plus video.',
     monthly: 9,
     note: 'Founding price, yours for as long as you stay',
-    cta: 'Coming soon',
+    cta: 'Get Pro',
     popular: true,
     features: [
       'Every country we run, and each new one we add',
@@ -57,6 +59,67 @@ function CheckIcon() {
   );
 }
 
+// The Pro button. Signed out, it opens sign-in and comes back here with
+// ?checkout=1, which goes straight on to Stripe. Signed in, it goes to
+// Stripe Checkout, or to the billing portal for someone already on Pro.
+function ProButton() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const clerk = useClerk();
+  const plan = usePlan();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  const go = React.useCallback(async (kind: 'checkout' | 'portal') => {
+    setBusy(true);
+    setError('');
+    try {
+      await goToBilling(kind);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  }, []);
+
+  // Back from sign-in: carry on to checkout once the plan is known.
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!isSignedIn || plan === null || !params.has('checkout')) return;
+    params.delete('checkout');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    if (plan === 'free') go('checkout');
+  }, [isSignedIn, plan, go]);
+
+  const onClick = () => {
+    if (!isSignedIn) {
+      const back = `${window.location.pathname}?checkout=1`;
+      clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });
+      return;
+    }
+    go(plan === 'pro' ? 'portal' : 'checkout');
+  };
+
+  const label = busy ? 'Opening Stripe…' : plan === 'pro' ? 'Manage your plan' : 'Get Pro';
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={!isLoaded || (isSignedIn && plan === null) || busy}
+        className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70"
+      >
+        {label}
+      </button>
+      {plan === 'pro' && <p className="mt-2 text-center text-sm font-medium text-[#3a1408]">You're on Pro.</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-center text-sm text-[#b42318]">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 function PlanCard({ plan }: { plan: Plan }) {
   return (
     <article className={`plan-card ${plan.popular ? 'is-popular' : ''}`}>
@@ -70,7 +133,9 @@ function PlanCard({ plan }: { plan: Plan }) {
       </p>
       <p className="mt-1 h-5 text-sm text-slate-500">{plan.note}</p>
 
-      {plan.href ? (
+      {plan.name === 'Pro' ? (
+        <ProButton />
+      ) : plan.href ? (
         <a href={plan.href} className={`plan-cta ${plan.popular ? 'is-primary' : ''}`}>
           {plan.cta}
         </a>
@@ -104,11 +169,14 @@ function Pricing() {
       <div className="relative mx-auto flex max-w-6xl items-center gap-2.5">
         <a href="/" className="flex items-center gap-2.5">
           <Logo flags={[<US />, <DE />, <IN />, <BR />]} />
-          <span className="text-lg font-bold tracking-tight text-[#3a1408]">GlobalTest</span>
+          <span className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</span>
         </a>
-        <a href="/" className="text-button ml-auto rounded-full px-3 py-1.5 text-sm font-semibold">
-          Run a test
-        </a>
+        <nav className="ml-auto flex items-center gap-1">
+          <a href="/" className="text-button rounded-full px-3 py-1.5 text-sm font-semibold">
+            Run a test
+          </a>
+          <AccountButton />
+        </nav>
       </div>
 
       <div className="relative mx-auto mt-10 flex max-w-3xl flex-col items-center text-center sm:mt-14">
@@ -132,6 +200,8 @@ function Pricing() {
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Pricing />
+    <AccountProvider>
+      <Pricing />
+    </AccountProvider>
   </React.StrictMode>,
 );

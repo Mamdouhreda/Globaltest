@@ -17,3 +17,8 @@ terraform/.terraform.lock.hcl
 
 # Local Claude notes, not shared
 CLAUDE.md
+frontend/.wrangler/
+
+# Local Claude Code settings and Wrangler caches
+.claude/
+**/.wrangler/

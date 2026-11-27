@@ -22,6 +22,7 @@ import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
 import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
+import { AccountButton, AccountProvider, authHeaders } from './account';
 import { Logo } from './logo';
 import './reach';
 import './styles.css';
@@ -223,8 +224,9 @@ async function request(input: string, failure: string, init?: RequestInit, rejec
   if (response.status === 400 && rejected) {
     throw new TestError(rejected);
   }
-  // The backend writes these two for the user: a daily limit or the bot check.
-  if (response.status === 403 || response.status === 429) {
+  // The backend writes these for the user: an expired sign-in, a Pro-only
+  // country or video, the bot check, or a usage limit.
+  if (response.status === 401 || response.status === 403 || response.status === 429) {
     throw new TestError((await response.text()).trim());
   }
   if (!response.ok) {
@@ -322,6 +324,7 @@ async function runTest(url: string, region: string, video: boolean, turnstile: s
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      ...(await authHeaders()),
     },
     body: JSON.stringify({ url, region, video, turnstile }),
   }, 'Only public websites can be tested.');
@@ -1136,7 +1139,7 @@ function App() {
       return;
     }
     if (finished < total) {
-      document.title = `(${finished}/${total}) Testing… · GlobalTest`;
+      document.title = `(${finished}/${total}) Testing… · TestGlobally`;
       return;
     }
     const watching = () => document.visibilityState === 'visible' && document.hasFocus();
@@ -1144,7 +1147,7 @@ function App() {
       document.title = PAGE_TITLE;
       return;
     }
-    document.title = loaded > 0 ? '✓ Results ready · GlobalTest' : "✕ Didn't load · GlobalTest";
+    document.title = loaded > 0 ? '✓ Results ready · TestGlobally' : "✕ Didn't load · TestGlobally";
     function onReturn() {
       if (watching()) {
         document.title = PAGE_TITLE;
@@ -1233,7 +1236,7 @@ function App() {
 
       <div className="relative mx-auto flex max-w-6xl items-center gap-2.5">
         <Logo flags={LOGO_REGIONS.flatMap((value) => REGIONS.filter((region) => region.value === value).map((region) => region.flag))} />
-        <p className="text-lg font-bold tracking-tight text-[#3a1408]">GlobalTest</p>
+        <p className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</p>
         <nav aria-label="On this page" className="ml-auto flex items-center gap-1 text-sm font-semibold">
           <a href="#how-it-works" className="text-button rounded-full px-3 py-1.5">
             How it works
@@ -1241,6 +1244,10 @@ function App() {
           <a href="#faq" className="text-button rounded-full px-3 py-1.5">
             FAQ
           </a>
+          <a href="/pricing" className="text-button rounded-full px-3 py-1.5">
+            Pricing
+          </a>
+          <AccountButton />
         </nav>
       </div>
 
@@ -1798,6 +1805,8 @@ function ScreenshotDialog({
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <AccountProvider>
+      <App />
+    </AccountProvider>
   </React.StrictMode>,
 );

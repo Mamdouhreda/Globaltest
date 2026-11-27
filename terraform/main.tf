@@ -240,6 +240,12 @@ data "aws_iam_policy_document" "backend_task_permissions" {
     resources = [aws_dynamodb_table.rate_limits.arn]
   }
 
+  # Who has Pro: read on every test, written by the Stripe webhook.
+  statement {
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.users.arn]
+  }
+
   # Without ListBucket, S3 answers a missing key with 403 instead of 404,
   # which would make "task not finished yet" indistinguishable from a real
   # permissions failure.
@@ -353,6 +359,16 @@ resource "aws_lambda_function" "backend" {
       RATE_LIMIT_PER_RANGE = var.rate_limit_per_range
       RATE_LIMIT_GLOBAL    = var.rate_limit_global
       TURNSTILE_SECRET_KEY = data.aws_ssm_parameter.turnstile_secret_key.value
+
+      # Accounts (Clerk) and Pro (Stripe); see backend/auth.go and billing.go.
+      USERS_TABLE              = aws_dynamodb_table.users.name
+      RATE_LIMIT_PRO_MONTHLY   = var.rate_limit_pro_monthly
+      CLERK_ISSUER             = var.clerk_issuer
+      CLERK_AUTHORIZED_PARTIES = join(",", var.clerk_authorized_parties)
+      SITE_URL                 = var.site_url
+      STRIPE_PRICE_ID          = var.stripe_price_id
+      STRIPE_SECRET_KEY        = data.aws_ssm_parameter.stripe_secret_key.value
+      STRIPE_WEBHOOK_SECRET    = data.aws_ssm_parameter.stripe_webhook_secret.value
     }
   }
 
@@ -367,6 +383,22 @@ resource "aws_lambda_function" "backend" {
   lifecycle {
     ignore_changes = [image_uri]
   }
+
+  tags = var.tags
+}
+
+# The function's own logs (request lines and the URLs tested). Lambda made
+# this group itself on first run with no expiry; Terraform takes it over so
+# logs are deleted after 30 days, as the Privacy Policy says.
+import {
+  to = aws_cloudwatch_log_group.backend_lambda
+  id = "/aws/lambda/${var.project_name}-backend"
+}
+
+resource "aws_cloudwatch_log_group" "backend_lambda" {
+  provider          = aws.us
+  name              = "/aws/lambda/${var.project_name}-backend"
+  retention_in_days = 30
 
   tags = var.tags
 }
@@ -544,6 +576,27 @@ resource "aws_dynamodb_table" "rate_limits" {
   ttl {
     attribute_name = "expiresAt"
     enabled        = true
+  }
+
+  tags = var.tags
+}
+
+# One row per signed-in user who has started a Pro checkout: their Stripe
+# customer and subscription status, keyed by Clerk user ID. No TTL: this is
+# the record of who has paid.
+resource "aws_dynamodb_table" "users" {
+  provider     = aws.us
+  name         = "${var.project_name}-users"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  point_in_time_recovery {
+    enabled = true
   }
 
   tags = var.tags

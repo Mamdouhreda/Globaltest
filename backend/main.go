@@ -62,6 +62,10 @@ func main() {
 	mux.HandleFunc("POST /verify", receiveVerify)
 	mux.HandleFunc("POST /url", receiveURL)
 	mux.HandleFunc("GET /result", receiveResult)
+	mux.HandleFunc("GET /me", receiveMe)
+	mux.HandleFunc("POST /billing/checkout", receiveCheckout)
+	mux.HandleFunc("POST /billing/portal", receivePortal)
+	mux.HandleFunc("POST /stripe/webhook", receiveStripeWebhook)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "Backend is running")
 	})
@@ -159,7 +163,7 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 		return
 	}
 
-	if !allowTest(w, r, turnstile) {
+	if !allowTest(w, r, turnstile, region, video) {
 		return
 	}
 
@@ -364,7 +368,7 @@ func withCORS(next http.Handler) http.Handler {
 
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

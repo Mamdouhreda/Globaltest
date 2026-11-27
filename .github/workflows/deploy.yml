@@ -3,7 +3,7 @@ name: deploy
 # Builds and ships whatever changed on every push to main:
 #   backend/**         -> image to ECR (us-east-1) -> Lambda code update
 #   browser-tester/**  -> image to each regional ECR -> new ECS task-def revision
-#   frontend/**        -> vite build -> S3 sync
+#   frontend/**        -> vite build -> Cloudflare (testglobally.com)
 # Infra (terraform/) is deliberately NOT applied here. Each deploy records
 # its image tag in SSM so Terraform knows what's live (terraform/ssm.tf).
 
@@ -188,16 +188,15 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      # Hosted on Cloudflare at testglobally.com (frontend/wrangler.jsonc).
+      # Cache and security headers come from public/_headers. Needs the
+      # CLOUDFLARE_API_TOKEN (from the "Edit Cloudflare Workers" template) and
+      # CLOUDFLARE_ACCOUNT_ID repository secrets.
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v3
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ env.BACKEND_REGION }}
-
-      # Hashed assets are immutable; index.html must always be revalidated
-      # so a deploy shows up immediately.
-      - name: Sync to S3
-        run: |
-          aws s3 sync dist "s3://$PROJECT-frontend" --delete \
-            --exclude index.html --cache-control "public,max-age=31536000,immutable"
-          aws s3 cp dist/index.html "s3://$PROJECT-frontend/index.html" \
-            --cache-control "no-cache"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: frontend
+          wranglerVersion: "4"
+          command: deploy

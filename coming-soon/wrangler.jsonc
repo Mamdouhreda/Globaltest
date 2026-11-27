@@ -1,0 +1,17 @@
+// A "Coming soon" page for testglobally.com until launch. It deploys as the
+// same Cloudflare Worker as the real site (frontend/wrangler.jsonc), so on
+// launch day the real site's first deploy simply replaces it.
+//
+// Deploy by hand, once the domain is in this Cloudflare account:
+//   cd coming-soon && npx wrangler deploy
+{
+  "name": "testglobally",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    // Every address shows the holding page.
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": false,
+  "routes": [{ "pattern": "testglobally.com", "custom_domain": true }]
+}

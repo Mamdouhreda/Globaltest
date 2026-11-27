@@ -20,6 +20,18 @@ data "aws_ssm_parameter" "turnstile_secret_key" {
   name     = "/${var.project_name}/turnstile-secret-key"
 }
 
+# Stripe's secret API key (sk_test_... or sk_live_...) and the signing secret
+# of the webhook endpoint (whsec_...), created by hand the same way.
+data "aws_ssm_parameter" "stripe_secret_key" {
+  provider = aws.us
+  name     = "/${var.project_name}/stripe-secret-key"
+}
+
+data "aws_ssm_parameter" "stripe_webhook_secret" {
+  provider = aws.us
+  name     = "/${var.project_name}/stripe-webhook-secret"
+}
+
 data "aws_ssm_parameter" "backend_image_tag" {
   provider = aws.us
   name     = "/${var.project_name}/backend-image-tag"

@@ -3,33 +3,66 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GlobalTest — See Your Website From Any Country</title>
+    <title>TestGlobally — Test Your Website From Any Country, Free</title>
     <meta
       name="description"
       content="Free geo website testing: load any URL in a real Chrome browser in the UK, US, Germany, Australia, Ireland, India or Brazil and get a screenshot and load time from each country in seconds."
     />
-    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://testglobally.com/" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#fe4e2b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="GlobalTest" />
-    <meta property="og:title" content="GlobalTest — See Your Website From Any Country" />
+    <meta property="og:site_name" content="TestGlobally" />
+    <meta property="og:url" content="https://testglobally.com/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="TestGlobally — See Your Website From Any Country" />
     <meta
       property="og:description"
       content="Load any URL in a real browser in the UK, US, Germany, Australia, Ireland, India or Brazil and compare screenshots and load times side by side."
     />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="GlobalTest — See Your Website From Any Country" />
+    <meta property="og:image" content="https://testglobally.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TestGlobally: website screenshots and load times from seven countries" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TestGlobally — See Your Website From Any Country" />
     <meta
       name="twitter:description"
       content="Load any URL in a real browser in the UK, US, Germany, Australia, Ireland, India or Brazil and compare screenshots and load times side by side."
     />
+    <meta name="twitter:image" content="https://testglobally.com/og-image.png" />
 
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://testglobally.com/#organization",
+            "name": "TestGlobally",
+            "url": "https://testglobally.com/",
+            "logo": "https://testglobally.com/apple-touch-icon.png"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://testglobally.com/#website",
+            "name": "TestGlobally",
+            "url": "https://testglobally.com/",
+            "publisher": { "@id": "https://testglobally.com/#organization" },
+            "inLanguage": "en"
+          }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "GlobalTest",
+        "name": "TestGlobally",
+        "url": "https://testglobally.com/",
         "description": "Test how a website looks and loads from different countries using real Chromium browsers running in each region.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Any",
@@ -50,8 +83,8 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Is GlobalTest free?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Yes. GlobalTest is free to use and you don't need an account." }
+            "name": "Is TestGlobally free?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. TestGlobally is free to use and you don't need an account." }
           },
           {
             "@type": "Question",
@@ -92,19 +125,31 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="relative px-4 pb-12 pt-4 text-slate-800">
+        <div class="relative mx-auto mt-16 flex max-w-4xl flex-col items-center text-center sm:mt-[72px]">
+          <h1 class="text-balance text-3xl font-bold tracking-tight text-[#3a1408] sm:text-[36px] lg:whitespace-nowrap lg:text-[40px]">
+            See your website from any location
+          </h1>
+          <p class="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
+            Real Chrome browsers open your site in the countries you pick. You get a screenshot and the load time
+            from each one, and a video of the whole page if you want it.
+          </p>
+        </div>
+      </main>
+    </div>
     <noscript>
       <p>Enable JavaScript to run a test.</p>
     </noscript>
 
     <div class="guide">
-      <!-- What GlobalTest is, how a test works and where it runs, told once: the map below plays a test
+      <!-- What TestGlobally is, how a test works and where it runs, told once: the map below plays a test
            step by step, so it doubles as the "how it works". -->
       <section class="reach" id="how-it-works">
         <p class="eyebrow">How it works</p>
         <h2>Test your website from another country</h2>
         <p class="reach-lead reveal">
-          GlobalTest is a free geo testing tool. A real Chrome browser in each country opens your page and sends
+          TestGlobally is a free geo testing tool. A real Chrome browser in each country opens your page and sends
           back a screenshot and its load time.
         </p>
         <!-- What a visitor abroad might see differently, as chips that read at a glance -->
@@ -184,11 +229,11 @@
             </div>
           </div>
 
-          <!-- GlobalTest on a phone, running the test. It pictures what the report says in words, so it
+          <!-- TestGlobally on a phone, running the test. It pictures what the report says in words, so it
                is hidden from screen readers. -->
           <div class="reach-phone" aria-hidden="true">
             <div class="phone-screen">
-              <p class="phone-brand"><i></i>GlobalTest</p>
+              <p class="phone-brand"><i></i>TestGlobally</p>
               <p class="phone-field"><span>yoursite.com</span><b>Test</b></p>
               <div class="phone-result">
                 <p class="phone-result-head">
@@ -268,8 +313,8 @@
         <h2>Frequently asked questions</h2>
         <div class="faq">
           <div class="faq-item reveal">
-            <h3>Is GlobalTest free?</h3>
-            <div class="faq-answer"><p>Yes. GlobalTest is free to use and you don't need an account.</p></div>
+            <h3>Is TestGlobally free?</h3>
+            <div class="faq-answer"><p>Yes. TestGlobally is free to use and you don't need an account.</p></div>
           </div>
           <div class="faq-item reveal">
             <h3>Does it use a real browser?</h3>
@@ -303,11 +348,15 @@
           <a href="#how-it-works">How it works</a>
           <a href="#faq">FAQ</a>
           <a href="#root">Test a website</a>
+          <a href="/pricing">Pricing</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
+          <a href="mailto:support@testglobally.com">Contact</a>
         </nav>
         <p>
-          GlobalTest: website screenshots and load times from the United Kingdom, United States, Germany,
+          TestGlobally: website screenshots and load times from the United Kingdom, United States, Germany,
           Australia, Ireland, India and Brazil. The MSN, Yahoo and Facebook screenshots above are examples;
-          GlobalTest is not affiliated with those companies.
+          TestGlobally is not affiliated with those companies.
         </p>
       </footer>
     </div>

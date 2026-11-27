@@ -1,0 +1,377 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/stripe/stripe-go/v84"
+	"github.com/stripe/stripe-go/v84/webhook"
+)
+
+// Pro is a Stripe subscription. Someone signs in with Clerk, pays through
+// Stripe Checkout, and Stripe's webhook tells this backend, which records the
+// subscription's status against their Clerk user ID in USERS_TABLE. Each test
+// then reads that row to pick Pro or free limits. Cancelling and card changes
+// happen in Stripe's Customer Portal, which sends the same webhooks.
+//
+// Settings: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID (the
+// monthly Pro price), SITE_URL (where Stripe sends people back to), USERS_TABLE
+// and RATE_LIMIT_PRO_MONTHLY.
+
+// freeRegions are the countries anyone can test from without Pro. Keep in
+// step with the Free plan on the pricing page.
+var freeRegions = map[string]bool{"us": true, "uk": true, "germany": true, "india": true}
+
+var regionNames = map[string]string{
+	"uk": "the UK", "us": "the US", "germany": "Germany", "australia": "Australia",
+	"ireland": "Ireland", "india": "India", "brazil": "Brazil",
+}
+
+const (
+	proOnlyVideoMessage  = "Video is part of Pro. See testglobally.com/pricing."
+	proLimitMessage      = "You've used this month's Pro tests. They reset on the 1st."
+	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
+)
+
+func proOnlyRegionMessage(region string) string {
+	name := regionNames[region]
+	if name == "" {
+		name = region
+	}
+	return fmt.Sprintf("Testing from %s is part of Pro. See testglobally.com/pricing.", name)
+}
+
+var (
+	dynamoOnce   sync.Once
+	dynamoShared *dynamodb.Client
+	dynamoErr    error
+)
+
+func dynamoClient(ctx context.Context) (*dynamodb.Client, error) {
+	dynamoOnce.Do(func() {
+		cfg, err := config.LoadDefaultConfig(ctx)
+		if err != nil {
+			dynamoErr = err
+			return
+		}
+		dynamoShared = dynamodb.NewFromConfig(cfg)
+	})
+	return dynamoShared, dynamoErr
+}
+
+func stripeClient() (*stripe.Client, error) {
+	key := os.Getenv("STRIPE_SECRET_KEY")
+	if key == "" {
+		return nil, errors.New("STRIPE_SECRET_KEY is not set")
+	}
+	return stripe.NewClient(key), nil
+}
+
+// account is one row of USERS_TABLE.
+type account struct {
+	UserID             string
+	StripeCustomerID   string
+	SubscriptionStatus string
+}
+
+// isPro counts a failed renewal (past_due) as still Pro while Stripe retries
+// the card, so one declined payment doesn't cut someone off mid-month.
+func (a account) isPro() bool {
+	switch stripe.SubscriptionStatus(a.SubscriptionStatus) {
+	case stripe.SubscriptionStatusActive, stripe.SubscriptionStatusTrialing, stripe.SubscriptionStatusPastDue:
+		return true
+	}
+	return false
+}
+
+// loadAccount returns the user's row, or an empty free account if they've
+// never paid.
+func loadAccount(ctx context.Context, userID string) (account, error) {
+	table := os.Getenv("USERS_TABLE")
+	if table == "" {
+		return account{UserID: userID}, nil
+	}
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		return account{}, err
+	}
+	out, err := client.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName:      aws.String(table),
+		Key:            map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: userID}},
+		ConsistentRead: aws.Bool(true),
+	})
+	if err != nil {
+		return account{}, err
+	}
+	a := account{UserID: userID}
+	if v, ok := out.Item["stripeCustomerId"].(*types.AttributeValueMemberS); ok {
+		a.StripeCustomerID = v.Value
+	}
+	if v, ok := out.Item["subscriptionStatus"].(*types.AttributeValueMemberS); ok {
+		a.SubscriptionStatus = v.Value
+	}
+	return a, nil
+}
+
+// saveSubscription records the user's Stripe customer and the subscription's
+// current status.
+func saveSubscription(ctx context.Context, userID, customerID, subscriptionID, status string) error {
+	table := os.Getenv("USERS_TABLE")
+	if table == "" {
+		return errors.New("USERS_TABLE is not set")
+	}
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:        aws.String(table),
+		Key:              map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: userID}},
+		UpdateExpression: aws.String("SET stripeCustomerId = :customer, subscriptionId = :subscription, subscriptionStatus = :status, updatedAt = :now"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":customer":     &types.AttributeValueMemberS{Value: customerID},
+			":subscription": &types.AttributeValueMemberS{Value: subscriptionID},
+			":status":       &types.AttributeValueMemberS{Value: status},
+			":now":          &types.AttributeValueMemberS{Value: time.Now().UTC().Format(time.RFC3339)},
+		},
+	})
+	return err
+}
+
+// proMonthlyCounter is the Pro allowance, counted per calendar month (UTC).
+func proMonthlyCounter(userID string, now time.Time) (dailyCounter, error) {
+	limit, err := limitFromEnv("RATE_LIMIT_PRO_MONTHLY")
+	if err != nil {
+		return dailyCounter{}, err
+	}
+	return dailyCounter{
+		key:     "user#" + userID + "#" + now.Format("2006-01"),
+		limit:   limit,
+		message: proLimitMessage,
+	}, nil
+}
+
+// siteURL is where Stripe sends the visitor back to: the site they came from,
+// if it's one of CLERK_AUTHORIZED_PARTIES, so the same backend serves the
+// site on any of its addresses. Otherwise SITE_URL.
+func siteURL(r *http.Request) string {
+	if origin := r.Header.Get("Origin"); origin != "" && slices.Contains(authorizedParties(), origin) {
+		return origin
+	}
+	return os.Getenv("SITE_URL")
+}
+
+// requireUser writes a 401 and returns "" unless the request is signed in.
+func requireUser(w http.ResponseWriter, r *http.Request) string {
+	userID, err := signedInUser(r)
+	if err != nil {
+		if !errors.Is(err, errSignedOut) {
+			log.Printf("auth: %v", err)
+		}
+		http.Error(w, "Sign in first.", http.StatusUnauthorized)
+		return ""
+	}
+	return userID
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+// receiveMe tells the frontend whether the visitor is Pro, so it can show the
+// right button and unlock the Pro countries.
+func receiveMe(w http.ResponseWriter, r *http.Request) {
+	userID := requireUser(w, r)
+	if userID == "" {
+		return
+	}
+	a, err := loadAccount(r.Context(), userID)
+	if err != nil {
+		log.Printf("me: %v", err)
+		http.Error(w, "couldn't load your plan", http.StatusServiceUnavailable)
+		return
+	}
+	plan := "free"
+	if a.isPro() {
+		plan = "pro"
+	}
+	writeJSON(w, map[string]string{"plan": plan})
+}
+
+// receiveCheckout starts a Stripe Checkout for Pro and returns its URL. Someone
+// who's already Pro gets the Customer Portal instead, so they can't end up with
+// two subscriptions.
+func receiveCheckout(w http.ResponseWriter, r *http.Request) {
+	userID := requireUser(w, r)
+	if userID == "" {
+		return
+	}
+	ctx := r.Context()
+	a, err := loadAccount(ctx, userID)
+	if err != nil {
+		log.Printf("checkout: %v", err)
+		http.Error(w, "couldn't start checkout", http.StatusServiceUnavailable)
+		return
+	}
+	if a.isPro() && a.StripeCustomerID != "" {
+		receivePortalFor(w, r, a)
+		return
+	}
+
+	sc, err := stripeClient()
+	if err != nil {
+		log.Printf("checkout: %v", err)
+		http.Error(w, "couldn't start checkout", http.StatusServiceUnavailable)
+		return
+	}
+	site := siteURL(r)
+	params := &stripe.CheckoutSessionCreateParams{
+		Mode:              stripe.String(string(stripe.CheckoutSessionModeSubscription)),
+		LineItems:         []*stripe.CheckoutSessionCreateLineItemParams{{Price: stripe.String(os.Getenv("STRIPE_PRICE_ID")), Quantity: stripe.Int64(1)}},
+		ClientReferenceID: stripe.String(userID),
+		// On the subscription too, so its later webhooks name the user.
+		SubscriptionData:    &stripe.CheckoutSessionCreateSubscriptionDataParams{Metadata: map[string]string{"userId": userID}},
+		AllowPromotionCodes: stripe.Bool(true),
+		SuccessURL:          stripe.String(site + "/?pro=welcome"),
+		CancelURL:           stripe.String(site + "/pricing"),
+	}
+	// Someone who had Pro before keeps their Stripe customer, card and invoices.
+	if a.StripeCustomerID != "" {
+		params.Customer = stripe.String(a.StripeCustomerID)
+	}
+	session, err := sc.V1CheckoutSessions.Create(ctx, params)
+	if err != nil {
+		log.Printf("checkout: %v", err)
+		http.Error(w, "couldn't start checkout", http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]string{"url": session.URL})
+}
+
+// receivePortal returns a Stripe Customer Portal link, where a Pro user
+// cancels, changes card or downloads invoices.
+func receivePortal(w http.ResponseWriter, r *http.Request) {
+	userID := requireUser(w, r)
+	if userID == "" {
+		return
+	}
+	a, err := loadAccount(r.Context(), userID)
+	if err != nil {
+		log.Printf("portal: %v", err)
+		http.Error(w, "couldn't open billing", http.StatusServiceUnavailable)
+		return
+	}
+	if a.StripeCustomerID == "" {
+		http.Error(w, "You don't have a subscription yet.", http.StatusNotFound)
+		return
+	}
+	receivePortalFor(w, r, a)
+}
+
+func receivePortalFor(w http.ResponseWriter, r *http.Request, a account) {
+	sc, err := stripeClient()
+	if err != nil {
+		log.Printf("portal: %v", err)
+		http.Error(w, "couldn't open billing", http.StatusServiceUnavailable)
+		return
+	}
+	session, err := sc.V1BillingPortalSessions.Create(r.Context(), &stripe.BillingPortalSessionCreateParams{
+		Customer:  stripe.String(a.StripeCustomerID),
+		ReturnURL: stripe.String(siteURL(r) + "/pricing"),
+	})
+	if err != nil {
+		log.Printf("portal: %v", err)
+		http.Error(w, "couldn't open billing", http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]string{"url": session.URL})
+}
+
+// receiveStripeWebhook keeps USERS_TABLE in step with Stripe. Webhooks can
+// arrive late or out of order, so instead of trusting the status inside the
+// event it fetches the subscription's current state and saves that.
+func receiveStripeWebhook(w http.ResponseWriter, r *http.Request) {
+	payload, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
+	if err != nil {
+		http.Error(w, "couldn't read body", http.StatusBadRequest)
+		return
+	}
+	// Only fields that are the same in every Stripe API version are read, so
+	// the webhook's version doesn't have to match this library's.
+	event, err := webhook.ConstructEventWithOptions(payload, r.Header.Get("Stripe-Signature"), os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		webhook.ConstructEventOptions{IgnoreAPIVersionMismatch: true})
+	if err != nil {
+		log.Printf("stripe webhook: %v", err)
+		http.Error(w, "bad signature", http.StatusBadRequest)
+		return
+	}
+
+	var userID, subscriptionID string
+	switch event.Type {
+	case "checkout.session.completed":
+		var session stripe.CheckoutSession
+		if err := json.Unmarshal(event.Data.Raw, &session); err != nil {
+			http.Error(w, "bad event", http.StatusBadRequest)
+			return
+		}
+		if session.Mode != stripe.CheckoutSessionModeSubscription || session.Subscription == nil {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		userID, subscriptionID = session.ClientReferenceID, session.Subscription.ID
+	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
+		"customer.subscription.paused", "customer.subscription.resumed":
+		var subscription stripe.Subscription
+		if err := json.Unmarshal(event.Data.Raw, &subscription); err != nil {
+			http.Error(w, "bad event", http.StatusBadRequest)
+			return
+		}
+		userID, subscriptionID = subscription.Metadata["userId"], subscription.ID
+	default:
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if userID == "" {
+		log.Printf("stripe webhook: %s %s has no user", event.Type, subscriptionID)
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	if err := syncSubscription(r.Context(), userID, subscriptionID); err != nil {
+		// A non-2xx makes Stripe retry the webhook later.
+		log.Printf("stripe webhook: %s: %v", event.Type, err)
+		http.Error(w, "couldn't record subscription", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func syncSubscription(ctx context.Context, userID, subscriptionID string) error {
+	sc, err := stripeClient()
+	if err != nil {
+		return err
+	}
+	subscription, err := sc.V1Subscriptions.Retrieve(ctx, subscriptionID, nil)
+	if err != nil {
+		return err
+	}
+	if subscription.Customer == nil {
+		return fmt.Errorf("subscription %s has no customer", subscriptionID)
+	}
+	log.Printf("stripe: user %s subscription %s is %s", userID, subscriptionID, subscription.Status)
+	return saveSubscription(ctx, userID, subscription.Customer.ID, subscription.ID, string(subscription.Status))
+}

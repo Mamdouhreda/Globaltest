@@ -1,0 +1,20 @@
+// Hosts the built site on Cloudflare at testglobally.com. Assets only, no
+// Worker code, so requests are free and unlimited. deploy.yml runs
+// `wrangler deploy` after `vite build`.
+{
+  "name": "testglobally",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown addresses get public/404.html with a real 404 status, so
+    // Google doesn't index them as pages.
+    "not_found_handling": "404-page",
+    // /index.html redirects to /, so each page has one address.
+    "html_handling": "auto-trailing-slash"
+  },
+  // www.testglobally.com redirects here through a Redirect Rule in the
+  // Cloudflare dashboard (see README.md). Until launch, coming-soon/ is
+  // deployed as this same Worker; the first deploy of this config replaces it.
+  "workers_dev": false,
+  "routes": [{ "pattern": "testglobally.com", "custom_domain": true }]
+}

@@ -1192,7 +1192,7 @@
     margin-top: 12px;
   }
 
-  /* The countries on a dotted map beside a phone running GlobalTest. reach.ts
+  /* The countries on a dotted map beside a phone running TestGlobally. reach.ts
      runs a pretend test in each country in turn: the address goes out along
      the country's line, a browser opens there, and a screenshot comes back.
      On a phone the parts stack: map, phone, countries, report. */
@@ -1450,7 +1450,7 @@
     box-shadow: inset 0 0 0 1.5px #fe4e2b;
   }
 
-  /* The phone, showing GlobalTest part-way through a test */
+  /* The phone, showing TestGlobally part-way through a test */
   .reach-phone {
     order: 2;
     position: relative;
@@ -2251,5 +2251,48 @@
   .tour-spot,
   .tour-dots i {
     transition: none;
+  }
+}
+
+/* Terms and Privacy: long text, so left-aligned in a narrow, readable column */
+@layer components {
+  .guide.legal > article {
+    max-width: 720px;
+  }
+  .guide.legal h1 {
+    color: #3a1408;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .guide.legal .legal-updated {
+    margin-top: 6px;
+    margin-bottom: 28px;
+    color: #64748b;
+    font-size: 14px;
+  }
+  .guide.legal h2 {
+    margin-top: 40px;
+    margin-bottom: 10px;
+    font-size: 21px;
+    text-align: left;
+  }
+  .guide.legal ul {
+    margin-top: 12px;
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+  .guide.legal li + li {
+    margin-top: 8px;
+  }
+  .guide.legal ul + p,
+  .guide.legal p + ul {
+    margin-top: 12px;
+  }
+  .guide.legal a {
+    color: #aa280e;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }

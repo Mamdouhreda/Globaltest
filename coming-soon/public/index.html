@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TestGlobally · Coming soon</title>
+    <meta name="description" content="See what your website looks like from anywhere in the world. Coming soon." />
+    <!-- A holding page: keep it out of search results until launch. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; }
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        color: #3a1408;
+        background:
+          radial-gradient(60% 50% at 20% 10%, #ffd2c4 0%, transparent 70%),
+          radial-gradient(50% 45% at 85% 20%, #ffe0d6 0%, transparent 70%),
+          radial-gradient(60% 50% at 70% 95%, #ffe6cf 0%, transparent 70%),
+          #fff7f3;
+      }
+      main { max-width: 560px; text-align: center; }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .brand img { width: 36px; height: 36px; }
+      h1 {
+        margin-top: 32px;
+        font-size: clamp(30px, 6vw, 44px);
+        line-height: 1.12;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      p {
+        margin-top: 16px;
+        font-size: 18px;
+        line-height: 1.55;
+        color: #5b4339;
+        text-wrap: balance;
+      }
+      .badge {
+        display: inline-block;
+        margin-top: 28px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: #d03011;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="brand"><img src="/favicon.svg" alt="" />TestGlobally</span>
+      <h1>See your website from anywhere in the world</h1>
+      <p>Real browsers open your site in the countries you pick, and show you the screenshot and load time your visitors there get.</p>
+      <span class="badge">Coming soon</span>
+    </main>
+  </body>
+</html>

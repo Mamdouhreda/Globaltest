@@ -39,6 +39,18 @@ npm run dev
 ```
 Runs on `http://localhost:5173` and talks to the backend above.
 
+## The site on testglobally.com
+
+The frontend is hosted on Cloudflare, where the domain is registered. The backend and browser tests stay on AWS. Setup, once:
+
+1. In Cloudflare, create an API token from the **Edit Cloudflare Workers** template, limited to this account and the `testglobally.com` zone. Add it to GitHub as the `CLOUDFLARE_API_TOKEN` repository secret, and the account ID (on the Cloudflare dashboard home page) as `CLOUDFLARE_ACCOUNT_ID`.
+2. Push to `main`. `deploy.yml` builds the site and runs `wrangler deploy` (`frontend/wrangler.jsonc`), which attaches `testglobally.com` with HTTPS.
+3. **www:** under DNS, add a proxied `AAAA` record `www` → `100::`. Then under Rules, add a Redirect Rule from the **Redirect from WWW to root** template (301, keep the query string).
+4. **Turnstile:** add `testglobally.com` to the widget's hostnames, or the bot check refuses tests.
+5. **Google:** add the domain in Search Console and submit `https://testglobally.com/sitemap.xml`.
+
+`public/_headers` sets caching and security headers; `public/404.html` is served with a 404 status for unknown addresses.
+
 ## Repo layout
 
 ```

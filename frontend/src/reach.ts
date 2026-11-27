@@ -1,7 +1,7 @@
 import { AU, BR, DE, GB, IE, IN, US } from 'country-flag-icons/string/3x2';
 
 // Brings the "Countries you can test from" picture in index.html to life. A
-// phone running GlobalTest tests yoursite.com from each country on the map in
+// phone running TestGlobally tests yoursite.com from each country on the map in
 // turn: the address goes out along the country's line, a browser opens there,
 // and a screenshot and a load time come back to the phone. Picking a country
 // stops the tour and runs that country's test.

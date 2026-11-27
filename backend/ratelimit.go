@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
@@ -47,7 +46,11 @@ type dailyCounter struct {
 // allowTest decides whether a Fargate test may start, and writes the error
 // response if it may not. A test costs money, so anything going wrong here
 // refuses the test instead of letting it through.
-func allowTest(w http.ResponseWriter, r *http.Request, token string) bool {
+//
+// A signed-in Pro user may test from any region, with video, up to their
+// monthly allowance. Everyone else gets the free regions without video, under
+// the daily per-address limits.
+func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) bool {
 	ctx := r.Context()
 
 	ip, err := clientIP(r.RemoteAddr)
@@ -55,6 +58,36 @@ func allowTest(w http.ResponseWriter, r *http.Request, token string) bool {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "couldn't identify the client", http.StatusInternalServerError)
 		return false
+	}
+
+	pro := false
+	userID, err := signedInUser(r)
+	switch {
+	case errors.Is(err, errSignedOut):
+	case err != nil:
+		log.Printf("auth: %v", err)
+		http.Error(w, signInExpiredMessage, http.StatusUnauthorized)
+		return false
+	default:
+		a, err := loadAccount(ctx, userID)
+		if err != nil {
+			log.Printf("rate limit: loading account: %v", err)
+			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
+			return false
+		}
+		pro = a.isPro()
+	}
+
+	// Checked before the bot check so a refused test doesn't use up the pass.
+	if !pro {
+		if !freeRegions[region] {
+			http.Error(w, proOnlyRegionMessage(region), http.StatusForbidden)
+			return false
+		}
+		if video {
+			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
+			return false
+		}
 	}
 
 	// Left empty, the bot check is off: there are no Turnstile keys yet, or
@@ -84,24 +117,35 @@ func allowTest(w http.ResponseWriter, r *http.Request, token string) bool {
 		return false
 	}
 
-	counters, err := loadDailyCounters(ip, time.Now().UTC())
-	if err != nil {
-		log.Printf("rate limit: %v", err)
-		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return false
-	}
-
-	awsCfg, err := config.LoadDefaultConfig(ctx)
-	if err != nil {
-		log.Printf("rate limit: %v", err)
-		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return false
-	}
-	client := dynamodb.NewFromConfig(awsCfg)
 	now := time.Now().UTC()
 
+	// Pro tests come out of the user's own monthly allowance, so free traffic
+	// filling the global cap never blocks someone who pays.
+	var counters []dailyCounter
+	expires := now.Add(counterLifetime)
+	if pro {
+		var counter dailyCounter
+		counter, err = proMonthlyCounter(userID, now)
+		counters = []dailyCounter{counter}
+		expires = now.AddDate(0, 2, 0)
+	} else {
+		counters, err = loadDailyCounters(ip, now)
+	}
+	if err != nil {
+		log.Printf("rate limit: %v", err)
+		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		log.Printf("rate limit: %v", err)
+		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
+		return false
+	}
+
 	for _, counter := range counters {
-		allowed, err := takeFromCounter(ctx, client, table, counter, now.Add(counterLifetime))
+		allowed, err := takeFromCounter(ctx, client, table, counter, expires)
 		if err != nil {
 			log.Printf("rate limit: %s: %v", counter.key, err)
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
@@ -111,7 +155,9 @@ func allowTest(w http.ResponseWriter, r *http.Request, token string) bool {
 			if counter.message == globalLimitMessage {
 				log.Printf("rate limit: global daily cap of %d reached", counter.limit)
 			}
-			w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
+			if !pro {
+				w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
+			}
 			http.Error(w, counter.message, http.StatusTooManyRequests)
 			return false
 		}
