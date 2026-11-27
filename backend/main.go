@@ -113,7 +113,13 @@ func receiveURL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Local tests may open localhost, for testing against a local site.
+	// Lambda has no Chrome, and a local test skips the bot check and rate
+	// limit, so the live backend only runs tests in a region.
 	if request.Region == "" || request.Region == "local" {
+		if os.Getenv("AWS_LAMBDA_RUNTIME_API") != "" {
+			http.Error(w, "choose a country to test from", http.StatusBadRequest)
+			return
+		}
 		receiveURLLocal(w, request.URL, request.Video)
 		return
 	}

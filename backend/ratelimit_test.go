@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 )
@@ -100,5 +101,18 @@ func TestAllowTestRefusesWhenLambdaHasNoTable(t *testing.T) {
 	}
 	if w.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusServiceUnavailable)
+	}
+}
+
+func TestReceiveURLRefusesLocalTestsOnLambda(t *testing.T) {
+	t.Setenv("AWS_LAMBDA_RUNTIME_API", "127.0.0.1:9001")
+
+	for _, body := range []string{`{"url":"https://example.com"}`, `{"url":"https://example.com","region":"local"}`} {
+		r := httptest.NewRequest(http.MethodPost, "/url", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		receiveURL(w, r)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: got status %d, want %d", body, w.Code, http.StatusBadRequest)
+		}
 	}
 }
