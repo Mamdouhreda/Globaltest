@@ -35,33 +35,69 @@ export async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// One /me request per page and signed-in user, shared by every component
+// that asks (the header badge and the pricing cards both do).
+let planRequest: { userId: string; plan: Promise<Plan> } | undefined;
+
+async function fetchPlan(): Promise<Plan> {
+  try {
+    const response = await fetch(`${API_URL}/me`, { headers: await authHeaders() });
+    return response.ok ? ((await response.json()) as { plan: Plan }).plan : 'free';
+  } catch {
+    return 'free';
+  }
+}
+
 // The visitor's plan: null while loading, 'free' when signed out.
 export function usePlan(): Plan | null {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const [plan, setPlan] = React.useState<Plan | null>(null);
 
   React.useEffect(() => {
     if (!isLoaded) return;
-    if (!isSignedIn) {
+    if (!isSignedIn || !userId) {
+      planRequest = undefined;
       setPlan('free');
       return;
     }
+    if (planRequest?.userId !== userId) {
+      planRequest = { userId, plan: fetchPlan() };
+    }
     let cancelled = false;
-    (async () => {
-      try {
-        const response = await fetch(`${API_URL}/me`, { headers: await authHeaders() });
-        const data = response.ok ? ((await response.json()) as { plan: Plan }) : { plan: 'free' as Plan };
-        if (!cancelled) setPlan(data.plan);
-      } catch {
-        if (!cancelled) setPlan('free');
-      }
-    })();
+    planRequest.plan.then((result) => {
+      if (!cancelled) setPlan(result);
+    });
     return () => {
       cancelled = true;
     };
-  }, [isLoaded, isSignedIn]);
+  }, [isLoaded, isSignedIn, userId]);
 
   return plan;
+}
+
+function StarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden>
+      <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" />
+    </svg>
+  );
+}
+
+// Shown next to the account menu for Pro members. Links to their plan page.
+function ProBadge() {
+  const plan = usePlan();
+  if (plan !== 'pro') return null;
+  return (
+    <a
+      href="/account"
+      title="You're on Pro"
+      aria-label="Pro plan: see your plan and billing"
+      className="inline-flex items-center gap-1 rounded-full bg-[#d03011] px-2.5 py-1 text-xs font-bold tracking-wide text-white shadow-sm hover:bg-[#b0280e]"
+    >
+      <StarIcon />
+      PRO
+    </a>
+  );
 }
 
 // Sends the visitor to Stripe: Checkout to start Pro, or the billing portal
@@ -96,11 +132,14 @@ export function AccountButton() {
         </SignInButton>
       </Show>
       <Show when="signed-in">
-        <UserButton>
-          <UserButton.MenuItems>
-            <UserButton.Link label="Plan and billing" labelIcon={<CardIcon />} href="/account" />
-          </UserButton.MenuItems>
-        </UserButton>
+        <span className="inline-flex items-center gap-2">
+          <ProBadge />
+          <UserButton>
+            <UserButton.MenuItems>
+              <UserButton.Link label="Plan and billing" labelIcon={<CardIcon />} href="/account" />
+            </UserButton.MenuItems>
+          </UserButton>
+        </span>
       </Show>
     </>
   );
