@@ -61,6 +61,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	}
 
 	pro := false
+	var a account
 	userID, err := signedInUser(r)
 	switch {
 	case errors.Is(err, errSignedOut):
@@ -69,7 +70,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		http.Error(w, signInExpiredMessage, http.StatusUnauthorized)
 		return false
 	default:
-		a, err := loadAccount(ctx, userID)
+		a, err = loadAccount(ctx, userID)
 		if err != nil {
 			log.Printf("rate limit: loading account: %v", err)
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
@@ -125,7 +126,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	expires := now.Add(counterLifetime)
 	if pro {
 		var counter dailyCounter
-		counter, err = proMonthlyCounter(userID, now)
+		counter, err = proMonthlyCounter(a, now)
 		counters = []dailyCounter{counter}
 		expires = now.AddDate(0, 2, 0)
 	} else {

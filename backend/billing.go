@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -42,7 +43,7 @@ var regionNames = map[string]string{
 
 const (
 	proOnlyVideoMessage  = "Video is part of Pro. See testglobally.com/pricing."
-	proLimitMessage      = "You've used this month's Pro tests. They reset on the 1st."
+	proLimitMessage      = "You've used this month's Pro tests. They reset when your plan renews."
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
@@ -84,7 +85,12 @@ func stripeClient() (*stripe.Client, error) {
 type account struct {
 	UserID             string
 	StripeCustomerID   string
+	SubscriptionID     string
 	SubscriptionStatus string
+	// The billing month Stripe last told us about (Unix seconds). Pro tests
+	// are counted per billing month, from the day they paid.
+	PeriodStart int64
+	PeriodEnd   int64
 }
 
 // isPro counts a failed renewal (past_due) as still Pro while Stripe retries
@@ -120,15 +126,24 @@ func loadAccount(ctx context.Context, userID string) (account, error) {
 	if v, ok := out.Item["stripeCustomerId"].(*types.AttributeValueMemberS); ok {
 		a.StripeCustomerID = v.Value
 	}
+	if v, ok := out.Item["subscriptionId"].(*types.AttributeValueMemberS); ok {
+		a.SubscriptionID = v.Value
+	}
 	if v, ok := out.Item["subscriptionStatus"].(*types.AttributeValueMemberS); ok {
 		a.SubscriptionStatus = v.Value
+	}
+	if v, ok := out.Item["periodStart"].(*types.AttributeValueMemberN); ok {
+		a.PeriodStart, _ = strconv.ParseInt(v.Value, 10, 64)
+	}
+	if v, ok := out.Item["periodEnd"].(*types.AttributeValueMemberN); ok {
+		a.PeriodEnd, _ = strconv.ParseInt(v.Value, 10, 64)
 	}
 	return a, nil
 }
 
-// saveSubscription records the user's Stripe customer and the subscription's
-// current status.
-func saveSubscription(ctx context.Context, userID, customerID, subscriptionID, status string) error {
+// saveSubscription records the user's Stripe customer, the subscription's
+// current status and its current billing month.
+func saveSubscription(ctx context.Context, userID, customerID, subscriptionID, status string, periodStart, periodEnd int64) error {
 	table := os.Getenv("USERS_TABLE")
 	if table == "" {
 		return errors.New("USERS_TABLE is not set")
@@ -140,28 +155,50 @@ func saveSubscription(ctx context.Context, userID, customerID, subscriptionID, s
 	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:        aws.String(table),
 		Key:              map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: userID}},
-		UpdateExpression: aws.String("SET stripeCustomerId = :customer, subscriptionId = :subscription, subscriptionStatus = :status, updatedAt = :now"),
+		UpdateExpression: aws.String("SET stripeCustomerId = :customer, subscriptionId = :subscription, subscriptionStatus = :status, periodStart = :start, periodEnd = :end, updatedAt = :now"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":customer":     &types.AttributeValueMemberS{Value: customerID},
 			":subscription": &types.AttributeValueMemberS{Value: subscriptionID},
 			":status":       &types.AttributeValueMemberS{Value: status},
+			":start":        &types.AttributeValueMemberN{Value: strconv.FormatInt(periodStart, 10)},
+			":end":          &types.AttributeValueMemberN{Value: strconv.FormatInt(periodEnd, 10)},
 			":now":          &types.AttributeValueMemberS{Value: time.Now().UTC().Format(time.RFC3339)},
 		},
 	})
 	return err
 }
 
-// proMonthlyCounter is the Pro allowance, counted per calendar month (UTC).
-func proMonthlyCounter(userID string, now time.Time) (dailyCounter, error) {
+// proMonthlyCounter is the Pro allowance, counted per billing month: from the
+// day someone paid to the same day next month, starting again at each
+// renewal.
+func proMonthlyCounter(a account, now time.Time) (dailyCounter, error) {
 	limit, err := limitFromEnv("RATE_LIMIT_PRO_MONTHLY")
 	if err != nil {
 		return dailyCounter{}, err
 	}
 	return dailyCounter{
-		key:     "user#" + userID + "#" + now.Format("2006-01"),
+		key:     "user#" + a.UserID + "#" + billingPeriodKey(a, now),
 		limit:   limit,
 		message: proLimitMessage,
 	}, nil
+}
+
+// billingPeriodKey names the billing month that now falls in.
+func billingPeriodKey(a account, now time.Time) string {
+	start, end := a.PeriodStart, a.PeriodEnd
+	if start == 0 {
+		// Saved before billing months were recorded; the next webhook fills
+		// them in. Until then, count by calendar month.
+		return now.UTC().Format("2006-01")
+	}
+	// The renewal webhook can arrive a little after the month rolls over.
+	// Each month starts where the last one ended, so step forward rather than
+	// keep counting against the month that's over.
+	for end > start && now.Unix() >= end {
+		next := time.Unix(end, 0).UTC().AddDate(0, 1, 0).Unix()
+		start, end = end, next
+	}
+	return "period#" + strconv.FormatInt(start, 10)
 }
 
 // siteURL is where Stripe sends the visitor back to: the site they came from,
@@ -373,5 +410,19 @@ func syncSubscription(ctx context.Context, userID, subscriptionID string) error 
 		return fmt.Errorf("subscription %s has no customer", subscriptionID)
 	}
 	log.Printf("stripe: user %s subscription %s is %s", userID, subscriptionID, subscription.Status)
-	return saveSubscription(ctx, userID, subscription.Customer.ID, subscription.ID, string(subscription.Status))
+	periodStart, periodEnd := billingPeriod(subscription)
+	return saveSubscription(ctx, userID, subscription.Customer.ID, subscription.ID, string(subscription.Status), periodStart, periodEnd)
+}
+
+// billingPeriod returns the subscription's current billing month. Since
+// Stripe's 2025-03-31 API, it lives on each item.
+func billingPeriod(s *stripe.Subscription) (start, end int64) {
+	if s.Items == nil {
+		return 0, 0
+	}
+	for _, item := range s.Items.Data {
+		start = max(start, item.CurrentPeriodStart)
+		end = max(end, item.CurrentPeriodEnd)
+	}
+	return start, end
 }

@@ -14,6 +14,7 @@ export default defineConfig({
         pricing: resolve(__dirname, 'pricing.html'),
         terms: resolve(__dirname, 'terms.html'),
         privacy: resolve(__dirname, 'privacy.html'),
+        account: resolve(__dirname, 'account.html'),
       },
     },
   },

@@ -235,8 +235,10 @@ data "aws_iam_policy_document" "backend_task_permissions" {
     resources = ["${aws_s3_bucket.results.arn}/results/*"]
   }
 
+  # UpdateItem counts tests; GetItem shows a Pro user's monthly usage on the
+  # account page.
   statement {
-    actions   = ["dynamodb:UpdateItem"]
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.rate_limits.arn]
   }
 

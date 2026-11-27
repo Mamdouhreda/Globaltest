@@ -23,7 +23,7 @@ variable "rate_limit_global" {
 }
 
 variable "rate_limit_pro_monthly" {
-  description = "Tests one Pro user may start per calendar month (UTC). Each country in a run is one test."
+  description = "Tests one Pro user may start per billing month (from the day they paid to the same day next month). Each country in a run is one test."
   type        = number
   default     = 100
 }

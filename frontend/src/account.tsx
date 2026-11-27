@@ -5,7 +5,7 @@ import { ClerkProvider, Show, SignInButton, UserButton, useAuth } from '@clerk/r
 // the sign-in box (Google, email and the rest are switched on in the Clerk
 // dashboard), and the backend checks the session token on each request.
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8080';
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8080';
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 export type Plan = 'free' | 'pro';
@@ -75,6 +75,15 @@ export async function goToBilling(kind: 'checkout' | 'portal'): Promise<void> {
   window.location.assign(url);
 }
 
+function CardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 10h19" />
+    </svg>
+  );
+}
+
 // Sign in when signed out, the account menu when signed in.
 export function AccountButton() {
   return (
@@ -87,7 +96,11 @@ export function AccountButton() {
         </SignInButton>
       </Show>
       <Show when="signed-in">
-        <UserButton />
+        <UserButton>
+          <UserButton.MenuItems>
+            <UserButton.Link label="Plan and billing" labelIcon={<CardIcon />} href="/account" />
+          </UserButton.MenuItems>
+        </UserButton>
       </Show>
     </>
   );

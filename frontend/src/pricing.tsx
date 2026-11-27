@@ -61,7 +61,7 @@ function CheckIcon() {
 
 // The Pro button. Signed out, it opens sign-in and comes back here with
 // ?checkout=1, which goes straight on to Stripe. Signed in, it goes to
-// Stripe Checkout, or to the billing portal for someone already on Pro.
+// Stripe Checkout, or to the account page for someone already on Pro.
 function ProButton() {
   const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
@@ -96,7 +96,11 @@ function ProButton() {
       clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });
       return;
     }
-    go(plan === 'pro' ? 'portal' : 'checkout');
+    if (plan === 'pro') {
+      window.location.assign('/account');
+      return;
+    }
+    go('checkout');
   };
 
   const label = busy ? 'Opening Stripe…' : plan === 'pro' ? 'Manage your plan' : 'Get Pro';
