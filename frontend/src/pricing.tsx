@@ -25,12 +25,12 @@ const PLANS: Plan[] = [
     name: 'Free',
     tagline: 'Try it now. No sign-up, no card.',
     monthly: 0,
-    note: 'Your runs reset every day',
+    note: 'Your tests reset every day',
     cta: 'Start testing',
     href: '/',
     features: [
       '4 countries: US, UK, Germany and India',
-      '3 runs a day',
+      '12 tests a day (1 test = 1 country)',
       'Screenshot and load time',
       'Results kept for 1 day',
     ],
@@ -44,7 +44,7 @@ const PLANS: Plan[] = [
     popular: true,
     features: [
       'Every country we run, and each new one we add',
-      '100 runs a month',
+      '100 tests a month (1 test = 1 country)',
       'Scrolling video of the whole page',
       'Screenshot and load time',
     ],

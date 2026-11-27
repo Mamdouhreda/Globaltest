@@ -48,7 +48,7 @@ function Usage({ used, limit, resetsOn }: { used: number; limit: number; resetsO
   return (
     <div className="mt-6">
       <div className="flex items-baseline justify-between text-sm">
-        <span className="font-semibold text-[#3a1408]">Runs this billing month</span>
+        <span className="font-semibold text-[#3a1408]">Tests this billing month</span>
         <span className="text-slate-600">
           {used} of {limit}
         </span>
@@ -59,12 +59,12 @@ function Usage({ used, limit, resetsOn }: { used: number; limit: number; resetsO
         aria-valuemin={0}
         aria-valuemax={limit}
         aria-valuenow={used}
-        aria-label="Runs used this billing month"
+        aria-label="Tests used this billing month"
       >
         <div className="h-full rounded-full bg-[#d03011]" style={{ width: `${percent}%` }} />
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        {resetsOn ? `You get ${limit} new runs on ${formatDate(resetsOn)}.` : 'Your runs reset each time your plan renews.'}
+        {resetsOn ? `You get ${limit} new tests on ${formatDate(resetsOn)}.` : 'Your tests reset each time your plan renews.'}
       </p>
     </div>
   );
@@ -149,7 +149,7 @@ function Account() {
         <h2 className="mt-1 text-2xl font-bold text-[#3a1408]">Free</h2>
         {signedInAs}
         <p className="mt-4 text-sm text-slate-700">
-          Test from the US, UK, Germany and India, 3 runs a day. Pro adds every country, a scrolling video and 100 runs a month for
+          Test from the US, UK, Germany and India, 12 tests a day (one test is one country). Pro adds every country, a scrolling video and 100 tests a month for
           $9 a month.
         </p>
         <button type="button" onClick={() => billing('checkout')} disabled={busy !== ''} className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70">
