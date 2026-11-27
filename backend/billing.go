@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -349,7 +350,10 @@ func receiveStripeWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only fields that are the same in every Stripe API version are read, so
 	// the webhook's version doesn't have to match this library's.
-	event, err := webhook.ConstructEventWithOptions(payload, r.Header.Get("Stripe-Signature"), os.Getenv("STRIPE_WEBHOOK_SECRET"),
+	// The signature looks like "t=...,v1=...". On Lambda the API Gateway
+	// adapter splits header values at commas, so join the parts back up.
+	signature := strings.Join(r.Header.Values("Stripe-Signature"), ",")
+	event, err := webhook.ConstructEventWithOptions(payload, signature, os.Getenv("STRIPE_WEBHOOK_SECRET"),
 		webhook.ConstructEventOptions{IgnoreAPIVersionMismatch: true})
 	if err != nil {
 		log.Printf("stripe webhook: %v", err)
