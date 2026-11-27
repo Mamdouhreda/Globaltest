@@ -49,7 +49,7 @@ variable "site_url" {
 variable "stripe_price_id" {
   description = "The Stripe price of the monthly Pro plan. Test and live mode have different IDs."
   type        = string
-  default     = "price_1Ug6kdRtcMJnr6T05waqXpZT"
+  default     = "price_1UgNDrRtcMJnr6T0uhXTjaPK"
 }
 
 variable "budget_alert_email" {
