@@ -6,7 +6,7 @@
     <title>TestGlobally — Test Your Website From Any Country, Free</title>
     <meta
       name="description"
-      content="Free geo website testing: load any URL in a real Chrome browser in the UK, US, Germany, Australia, Ireland, India or Brazil and get a screenshot and load time from each country in seconds."
+      content="Test your website from other countries for free. Real Chrome browsers in the US, UK, Germany, India and more show a screenshot and load time from each."
     />
     <link rel="canonical" href="https://testglobally.com/" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -66,7 +66,10 @@
         "description": "Test how a website looks and loads from different countries using real Chromium browsers running in each region.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Any",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "offers": [
+          { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD", "url": "https://testglobally.com/pricing" },
+          { "@type": "Offer", "name": "Pro", "price": "9", "priceCurrency": "USD", "url": "https://testglobally.com/pricing", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "9", "priceCurrency": "USD", "billingDuration": "P1M", "unitCode": "MON" } }
+        ],
         "featureList": [
           "Website screenshots from 7 countries",
           "Page load time from each country",
@@ -348,10 +351,20 @@
           <a href="#how-it-works">How it works</a>
           <a href="#faq">FAQ</a>
           <a href="#root">Test a website</a>
+          <a href="/countries">Countries</a>
           <a href="/pricing">Pricing</a>
           <a href="/terms">Terms</a>
           <a href="/privacy">Privacy</a>
           <a href="mailto:support@testglobally.com">Contact</a>
+        </nav>
+        <nav aria-label="Test from a country">
+          <a href="/test-website-from/united-states">Test from the US</a>
+          <a href="/test-website-from/united-kingdom">Test from the UK</a>
+          <a href="/test-website-from/germany">Test from Germany</a>
+          <a href="/test-website-from/india">Test from India</a>
+          <a href="/test-website-from/australia">Test from Australia</a>
+          <a href="/test-website-from/ireland">Test from Ireland</a>
+          <a href="/test-website-from/brazil">Test from Brazil</a>
         </nav>
         <p>
           TestGlobally: website screenshots and load times from the United Kingdom, United States, Germany,

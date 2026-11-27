@@ -4,9 +4,9 @@ import { BR, DE, IN, US } from 'country-flag-icons/react/3x2';
 import { Logo } from './logo';
 import './styles.css';
 
-// The header on the Terms and Privacy pages. The policy text itself is plain
-// HTML in terms.html and privacy.html, so it reads (and is indexed) without
-// JavaScript.
+// The header on the Terms, Privacy and country pages. Their text is plain HTML
+// (terms.html, privacy.html, countries.html, test-website-from/*.html), so it
+// reads, and is indexed, without JavaScript.
 
 function Header() {
   return (
@@ -17,6 +17,9 @@ function Header() {
           <span className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</span>
         </a>
         <nav className="ml-auto flex items-center gap-1">
+          <a href="/countries" className="text-button rounded-full px-3 py-1.5 text-sm font-semibold">
+            Countries
+          </a>
           <a href="/pricing" className="text-button rounded-full px-3 py-1.5 text-sm font-semibold">
             Pricing
           </a>

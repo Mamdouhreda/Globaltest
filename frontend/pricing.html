@@ -3,16 +3,145 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pricing — TestGlobally</title>
+    <title>Pricing: Free and Pro Plans — TestGlobally</title>
     <meta
       name="description"
-      content="Test your site from 4 countries for free with TestGlobally. Pro unlocks every country and a scrolling page video for $9 a month."
+      content="Test your website from 4 countries free, 12 tests a day, no sign-up. Pro adds every country, 1,000 tests a month and a scrolling page video for $9 a month."
     />
     <link rel="canonical" href="https://testglobally.com/pricing" />
     <meta name="robots" content="index, follow" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#fe4e2b" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TestGlobally" />
+    <meta property="og:url" content="https://testglobally.com/pricing" />
+    <meta property="og:title" content="Pricing: Free and Pro Plans — TestGlobally" />
+    <meta property="og:description" content="Test your website from 4 countries free, 12 tests a day, no sign-up. Pro adds every country, 1,000 tests a month and a scrolling page video for $9 a month." />
+    <meta property="og:image" content="https://testglobally.com/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Pricing: Free and Pro Plans — TestGlobally" />
+    <meta name="twitter:description" content="Test your website from 4 countries free, 12 tests a day, no sign-up. Pro adds every country, 1,000 tests a month and a scrolling page video for $9 a month." />
+    <meta name="twitter:image" content="https://testglobally.com/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            "@id": "https://testglobally.com/pricing#webpage",
+            "url": "https://testglobally.com/pricing",
+            "name": "TestGlobally pricing: Free and Pro plans",
+            "isPartOf": {
+              "@id": "https://testglobally.com/#website"
+            },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "TestGlobally",
+                "item": "https://testglobally.com/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Pricing",
+                "item": "https://testglobally.com/pricing"
+              }
+            ]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "TestGlobally",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Any",
+            "url": "https://testglobally.com/",
+            "offers": [
+              {
+                "@type": "Offer",
+                "name": "Free",
+                "price": "0",
+                "priceCurrency": "USD",
+                "description": "4 countries (US, UK, Germany, India), 12 tests a day, screenshot and load time, no sign-up."
+              },
+              {
+                "@type": "Offer",
+                "name": "Pro",
+                "price": "9",
+                "priceCurrency": "USD",
+                "description": "Every country, 1,000 tests a month, scrolling page video.",
+                "priceSpecification": {
+                  "@type": "UnitPriceSpecification",
+                  "price": "9",
+                  "priceCurrency": "USD",
+                  "billingDuration": "P1M",
+                  "unitCode": "MON"
+                }
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What counts as a test?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Each country you test from is one test. Testing your site from all 4 free countries at once uses 4 tests, so Free covers 3 full checks a day. On Pro, a check from every country uses one test per country."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is the free plan really free?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. 12 tests a day across 4 countries, enough to check all 4 three times, with no sign-up and no card."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which countries does Pro include?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every country we run tests in, including each new one as we add it, at no extra cost."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens when I use all my tests?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "On Free, you get 12 new tests the next day. On Pro, your 1,000 tests start again each month on the day you first subscribed, when your plan renews."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What is the founding price?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Pro is $9 a month for everyone who joins at launch, and it stays $9 for as long as you keep your plan."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I cancel?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes, at any time. You keep Pro until the end of the month you've paid for."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -87,6 +216,7 @@
       <footer>
         <nav aria-label="Footer">
           <a href="/">Test a website</a>
+          <a href="/countries">Countries</a>
           <a href="/terms">Terms</a>
           <a href="/terms#refunds">Cancelling and refunds</a>
           <a href="/privacy">Privacy</a>
