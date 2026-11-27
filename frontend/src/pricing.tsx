@@ -44,7 +44,7 @@ const PLANS: Plan[] = [
     popular: true,
     features: [
       'Every country we run, and each new one we add',
-      '100 tests a month (1 test = 1 country)',
+      '1,000 tests a month (1 test = 1 country)',
       'Scrolling video of the whole page',
       'Screenshot and load time',
     ],
