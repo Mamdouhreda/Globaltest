@@ -464,15 +464,43 @@ ${JSON.stringify(jsonLd, null, 2).replace(/^/gm, '      ')}
 }
 
 function footer() {
-  return `      <footer>
-        <nav aria-label="Footer">
-          <a href="/">Test a website</a>
-          <a href="/countries">Countries</a>
-          <a href="/pricing">Pricing</a>
-          <a href="/terms">Terms</a>
-          <a href="/privacy">Privacy</a>
-          <a href="mailto:support@testglobally.com">Contact</a>
-        </nav>
+  return `      <footer class="site-footer">
+        <div class="site-footer-grid">
+          <div class="site-footer-brand">
+            <strong>TestGlobally</strong>
+            <p>See your website the way visitors in 24 countries see it.</p>
+          </div>
+          <nav aria-label="Product">
+            <h2>Product</h2>
+            <ul>
+              <li><a href="/">Test a website</a></li>
+              <li><a href="/#how-it-works">How it works</a></li>
+              <li><a href="/pricing">Pricing</a></li>
+              <li><a href="/#faq">FAQ</a></li>
+            </ul>
+          </nav>
+          <nav aria-label="Popular countries">
+            <h2>Countries</h2>
+            <ul>
+              <li><a href="/test-website-from/united-states">United States</a></li>
+              <li><a href="/test-website-from/united-kingdom">United Kingdom</a></li>
+              <li><a href="/test-website-from/germany">Germany</a></li>
+              <li><a href="/countries">All 24 countries</a></li>
+            </ul>
+          </nav>
+          <nav aria-label="Company">
+            <h2>Company</h2>
+            <ul>
+              <li><a href="mailto:support@testglobally.com">Contact</a></li>
+              <li><a href="/terms">Terms</a></li>
+              <li><a href="/privacy">Privacy</a></li>
+              <li><a href="/terms#refunds">Refunds</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="site-footer-bottom">
+          <p>© 2026 TestGlobally</p>
+        </div>
       </footer>`;
 }
 

@@ -22,8 +22,8 @@ import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
 import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
+import { SiteHeader } from './site-header';
 import { AccountButton, AccountProvider, authHeaders, usePlan } from './account';
-import { Logo } from './logo';
 import './reach';
 import './styles.css';
 import { getTurnstileToken } from './turnstile';
@@ -1265,22 +1265,10 @@ function App() {
         </div>
       </div>
 
-      <div className="relative mx-auto flex max-w-6xl items-center gap-2.5">
-        <Logo flags={LOGO_REGIONS.flatMap((value) => REGIONS.filter((region) => region.value === value).map((region) => region.flag))} />
-        <p className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</p>
-        <nav aria-label="On this page" className="ml-auto flex items-center gap-1 text-sm font-semibold">
-          <a href="#how-it-works" className="text-button rounded-full px-3 py-1.5">
-            How it works
-          </a>
-          <a href="#faq" className="text-button rounded-full px-3 py-1.5">
-            FAQ
-          </a>
-          <a href="/pricing" className="text-button rounded-full px-3 py-1.5">
-            Pricing
-          </a>
-          <AccountButton />
-        </nav>
-      </div>
+      <SiteHeader
+        flags={LOGO_REGIONS.flatMap((value) => REGIONS.filter((region) => region.value === value).map((region) => region.flag))}
+        account={<AccountButton />}
+      />
 
       <div className="relative mx-auto mt-6 flex max-w-4xl flex-col items-center text-center sm:mt-8">
         <h1 className="text-balance text-3xl font-bold tracking-tight text-[#3a1408] sm:text-[36px] lg:whitespace-nowrap lg:text-[40px]">

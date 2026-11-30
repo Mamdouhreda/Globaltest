@@ -1,0 +1,100 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { BR, DE, IN, US } from 'country-flag-icons/react/3x2';
+import { Logo } from './logo';
+
+// The bar at the top of every page. On wide screens the links sit in a row;
+// on phones they fold into a menu behind a button so nothing wraps or
+// squeezes. `account` is the sign-in / account control, on pages that load it.
+
+const LINKS = [
+  { href: '/#how-it-works', label: 'How it works' },
+  { href: '/countries', label: 'Countries' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/#faq', label: 'FAQ' },
+];
+
+export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; account?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  const here = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    const onPointer = (event: PointerEvent) => {
+      if (barRef.current && !barRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onResize = () => window.matchMedia('(min-width: 768px)').matches && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open]);
+
+  const isCurrent = (href: string) => !href.includes('#') && href === here;
+
+  return (
+    <div ref={barRef} className="site-header relative z-30 mx-auto max-w-6xl">
+      <div className="flex items-center gap-2">
+        <a href="/" className="flex shrink-0 items-center gap-2.5" aria-label="TestGlobally home">
+          <Logo flags={flags ?? [<US />, <DE />, <IN />, <BR />]} />
+          <span className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</span>
+        </a>
+
+        <nav aria-label="Main" className="ml-auto hidden items-center gap-1 text-sm font-semibold md:flex">
+          {LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="site-nav-link rounded-full px-3 py-1.5"
+              aria-current={isCurrent(link.href) ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          ))}
+          {here !== '/' && (
+            <a href="/" className="site-nav-cta ml-1 rounded-full px-4 py-1.5">
+              Run a test
+            </a>
+          )}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1 md:ml-1">
+          {account}
+          <button
+            type="button"
+            className="site-menu-button md:hidden"
+            aria-expanded={open}
+            aria-controls="site-menu"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+              {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav id="site-menu" aria-label="Main" className={`site-menu md:hidden ${open ? 'is-open' : ''}`} hidden={!open}>
+        {LINKS.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            aria-current={isCurrent(link.href) ? 'page' : undefined}
+            onClick={() => setOpen(false)}
+          >
+            {link.label}
+          </a>
+        ))}
+        <a href="/" className="site-menu-cta" onClick={() => setOpen(false)}>
+          Run a test
+        </a>
+      </nav>
+    </div>
+  );
+}

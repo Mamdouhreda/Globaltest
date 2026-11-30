@@ -1,10 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BR, DE, IN, US } from 'country-flag-icons/react/3x2';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
 import { AccountButton, AccountProvider, goToBilling, usePlan } from './account';
-import { Logo } from './logo';
+import { SiteHeader } from './site-header';
 import './styles.css';
 
 type Plan = {
@@ -170,18 +169,7 @@ function Pricing() {
         <div className="glow glow-peach" />
       </div>
 
-      <div className="relative mx-auto flex max-w-6xl items-center gap-2.5">
-        <a href="/" className="flex items-center gap-2.5">
-          <Logo flags={[<US />, <DE />, <IN />, <BR />]} />
-          <span className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</span>
-        </a>
-        <nav className="ml-auto flex items-center gap-1">
-          <a href="/" className="text-button rounded-full px-3 py-1.5 text-sm font-semibold">
-            Run a test
-          </a>
-          <AccountButton />
-        </nav>
-      </div>
+      <SiteHeader account={<AccountButton />} />
 
       <div className="relative mx-auto mt-10 flex max-w-3xl flex-col items-center text-center sm:mt-14">
         <h1 className="text-balance text-3xl font-bold tracking-tight text-[#3a1408] sm:text-[40px]">
