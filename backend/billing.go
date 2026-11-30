@@ -35,7 +35,7 @@ import (
 
 // freeRegions are the countries anyone can test from without Pro. Keep in
 // step with the Free plan on the pricing page.
-var freeRegions = map[string]bool{"us": true, "uk": true, "germany": true, "india": true}
+var freeRegions = map[string]bool{"us": true, "uk": true}
 
 var regionNames = map[string]string{
 	"uk": "the UK", "us": "the US", "germany": "Germany", "australia": "Australia",

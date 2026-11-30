@@ -29,7 +29,7 @@ const PLANS: Plan[] = [
     cta: 'Start testing',
     href: '/',
     features: [
-      '4 countries: US, UK, Germany and India',
+      '2 countries: the US and UK',
       '12 tests a day (1 test = 1 country)',
       'Screenshot and load time',
       'Results kept for 1 day',
@@ -185,10 +185,10 @@ function Pricing() {
 
       <div className="relative mx-auto mt-10 flex max-w-3xl flex-col items-center text-center sm:mt-14">
         <h1 className="text-balance text-3xl font-bold tracking-tight text-[#3a1408] sm:text-[40px]">
-          Try 4 countries free. Pay only when you want the rest.
+          Try the US and UK free. Pay only when you want the rest.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
-          Test your site from the US, UK, Germany and India for free. Pro unlocks every other country and a scrolling video.
+          Test your site from the US and UK for free. Pro unlocks 22 more countries and a scrolling video.
         </p>
       </div>
 

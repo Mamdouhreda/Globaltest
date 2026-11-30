@@ -55,7 +55,7 @@ const COUNTRIES = [
     short: 'Germany',
     title: 'Germany',
     city: 'Frankfurt',
-    pro: false,
+    pro: true,
     intro:
       'See exactly what a visitor in Germany gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Frankfurt and shows you a screenshot and the load time from Germany.',
     checks: [
@@ -72,7 +72,7 @@ const COUNTRIES = [
     short: 'India',
     title: 'India',
     city: 'Mumbai',
-    pro: false,
+    pro: true,
     intro:
       'See exactly what a visitor in India gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Mumbai and shows you a screenshot and the load time from India.',
     checks: [
@@ -486,7 +486,7 @@ function countryPage(c) {
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `${c.title} is included in Pro, which is $9 a month. The free plan covers the US, the UK, Germany and India.`
+        ? `${c.title} is included in Pro, which is $9 a month. The free plan covers the US and the UK.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -628,7 +628,7 @@ function hubPage() {
 ${items}
         </ul>
         <p>
-          The US, the UK, Germany and India are free, up to 12 tests a day with no sign-up.
+          The US and the UK are free, up to 12 tests a day with no sign-up. The other 22 countries are part of Pro.
           <a href="/pricing">Pro</a> adds every country, including each new one we add, a scrolling video of the
           page and 1,000 tests a month for $9.
         </p>

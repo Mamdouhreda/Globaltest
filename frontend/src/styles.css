@@ -586,6 +586,47 @@
     font-size: 11px;
     font-weight: 500;
   }
+  /* A Pro country, for a visitor on the free plan */
+  .picker-pro {
+    padding: 1px 7px;
+    border-radius: 9999px;
+    background: #fff3f0;
+    color: #b42a0e;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .picker-upsell {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-top: 1px solid rgb(15 23 42 / 0.08);
+    background: #fff8f6;
+    color: #3a1408;
+    font-size: 13px;
+  }
+  .picker-upsell p {
+    flex: 1 1 14rem;
+    margin: 0;
+  }
+  .picker-upsell-cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: #fe4e2b;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .picker-upsell-cta:hover {
+    background: #e43d1b;
+  }
   .picker-footer {
     display: flex;
     flex-shrink: 0;

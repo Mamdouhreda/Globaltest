@@ -149,7 +149,7 @@ function Account() {
         <h2 className="mt-1 text-2xl font-bold text-[#3a1408]">Free</h2>
         {signedInAs}
         <p className="mt-4 text-sm text-slate-700">
-          Test from the US, UK, Germany and India, 12 tests a day (one test is one country). Pro adds every country, a scrolling video and 1,000 tests a month for
+          Test from the US and UK, 12 tests a day (one test is one country). Pro adds every country, a scrolling video and 1,000 tests a month for
           $9 a month.
         </p>
         <button type="button" onClick={() => billing('checkout')} disabled={busy !== ''} className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70">

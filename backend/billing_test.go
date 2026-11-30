@@ -22,7 +22,9 @@ func TestFreeVisitorsGetFreeRegionsWithoutVideo(t *testing.T) {
 		want   int
 	}{
 		{"us", false, http.StatusOK},
-		{"india", false, http.StatusOK},
+		{"uk", false, http.StatusOK},
+		{"india", false, http.StatusForbidden},
+		{"germany", false, http.StatusForbidden},
 		{"brazil", false, http.StatusForbidden},
 		{"australia", false, http.StatusForbidden},
 		{"us", true, http.StatusForbidden},

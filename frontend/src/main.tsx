@@ -22,7 +22,7 @@ import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
 import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
-import { AccountButton, AccountProvider, authHeaders } from './account';
+import { AccountButton, AccountProvider, authHeaders, usePlan } from './account';
 import { Logo } from './logo';
 import './reach';
 import './styles.css';
@@ -117,9 +117,13 @@ type Example = { name: string; url: string; date: string; shots: Shot[] };
 // The countries the examples show: the United States, Brazil, Germany and India.
 const EXAMPLE_COUNTRIES = [COUNTRIES[1], COUNTRIES[6], COUNTRIES[2], COUNTRIES[5]];
 
-// The countries a first visit starts with: one each in North America, Europe
-// and Asia, kept few because every country is a browser to pay for.
-const STARTING_COUNTRIES = ['us', 'germany', 'india'];
+// The countries anyone can test from without Pro. Keep in step with
+// freeRegions in backend/billing.go, which is what actually enforces it.
+const FREE_COUNTRIES = new Set(['us', 'uk']);
+
+// The countries a first visit starts with: the free ones, so the first test
+// works without an account.
+const STARTING_COUNTRIES = ['us', 'uk'];
 
 // One example per site, with a screenshot and a time for each example
 // country, and a scroll video for some.
@@ -439,7 +443,14 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const available = REGIONS.filter((region) => !region.soon);
+  // Free visitors see every country but can only pick the free ones; the
+  // rest carry a Pro badge and, when clicked, an offer to upgrade.
+  const plan = usePlan();
+  const locked = (region: Region) => plan === 'free' && region.value !== '' && !FREE_COUNTRIES.has(region.value);
+  const [upsell, setUpsell] = useState<string>();
+  const proCount = COUNTRIES.filter((region) => !region.soon && !FREE_COUNTRIES.has(region.value)).length;
+
+  const available = REGIONS.filter((region) => !region.soon && !locked(region));
   const chosen = available.filter((region) => selected.includes(region.value));
   const allSelected = chosen.length === available.length;
 
@@ -452,6 +463,7 @@ function CountryPicker({
     setOpen(false);
     setQuery('');
     setPreview(undefined);
+    setUpsell(undefined);
     if (returnFocus) {
       triggerRef.current?.focus();
     }
@@ -548,7 +560,9 @@ function CountryPicker({
                 if (event.key === 'Enter') {
                   event.preventDefault();
                   const first = matching.find((region) => !region.soon);
-                  if (needle && first) {
+                  if (needle && first && locked(first)) {
+                    setUpsell(first.label);
+                  } else if (needle && first) {
                     onToggle(first.value);
                     setQuery('');
                   }
@@ -573,7 +587,7 @@ function CountryPicker({
               if (regions.length === 0) {
                 return null;
               }
-              const ready = regions.filter((region) => !region.soon).map((region) => region.value);
+              const ready = regions.filter((region) => !region.soon && !locked(region)).map((region) => region.value);
               const allReady = ready.every((value) => selected.includes(value));
               return (
                 <div key={area} role="group" aria-label={area} className="picker-area">
@@ -599,25 +613,28 @@ function CountryPicker({
                   <div className="picker-rows">
                     {regions.map((region) => {
                       const checked = selected.includes(region.value);
+                      const isLocked = !region.soon && locked(region);
                       return (
                         <label
                           key={region.value}
                           onMouseEnter={() => setPreview(region.value)}
                           onMouseLeave={() => setPreview(undefined)}
                           onFocus={() => setPreview(region.value)}
-                          className={`picker-row ${checked ? 'is-checked' : ''} ${region.soon ? 'is-soon' : ''}`}
+                          className={`picker-row ${checked ? 'is-checked' : ''} ${region.soon ? 'is-soon' : ''} ${isLocked ? 'is-locked' : ''}`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             disabled={region.soon}
-                            onChange={() => onToggle(region.value)}
+                            onChange={() => (isLocked && !checked ? setUpsell(region.label) : onToggle(region.value))}
                             className="sr-only"
                           />
                           <span aria-hidden>{region.flag}</span>
                           <span className="min-w-0 flex-1 truncate">{region.label}</span>
                           {region.soon ? (
                             <span className="picker-soon">Soon</span>
+                          ) : isLocked && !checked ? (
+                            <span className="picker-pro">Pro</span>
                           ) : (
                             <span className="country-chip-mark" aria-hidden>
                               <CheckIcon />
@@ -631,6 +648,17 @@ function CountryPicker({
               );
             })}
           </div>
+
+          {upsell && (
+            <div role="status" className="picker-upsell">
+              <p>
+                <strong>{upsell}</strong> is part of Pro, with {proCount - 1} more countries, a scrolling video and 1,000 tests a month.
+              </p>
+              <a href="/pricing" className="picker-upsell-cta">
+                Get Pro, $9/month
+              </a>
+            </div>
+          )}
 
           <div className="picker-footer">
             <button
@@ -1617,9 +1645,16 @@ function ResultCard({
         {result.state === 'error' && (
           <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
             <p className="text-xs font-medium text-rose-800">{result.error}</p>
-            <button type="button" onClick={onRetry} className="retry-button">
-              Retry
-            </button>
+            {/* A Pro-only country: offer the upgrade instead of a retry that would fail again. */}
+            {result.error.includes('part of Pro') ? (
+              <a href="/pricing" className="picker-upsell-cta">
+                Get Pro, $9/month
+              </a>
+            ) : (
+              <button type="button" onClick={onRetry} className="retry-button">
+                Retry
+              </button>
+            )}
           </div>
         )}
       </div>

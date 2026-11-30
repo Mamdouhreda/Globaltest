@@ -88,9 +88,9 @@ jobs:
             --output text --query LastUpdateStatus
           aws lambda wait function-updated --function-name "$PROJECT-backend"
 
-      # Storage is the only cost while idle, so keep just the image deployed
-      # above and the one before it (for a rollback). Never fails the deploy:
-      # the ECR lifecycle rule (keep 2) cleans up within a day anyway.
+      # Storage is the only cost while idle, so keep only the image deployed
+      # above (roll back by redeploying an older commit). Never fails the
+      # deploy: the ECR lifecycle rule (keep 1) cleans up within a day anyway.
       - name: Delete old images
         continue-on-error: true
         run: |
@@ -99,7 +99,7 @@ jobs:
             | jq -r --arg tag "${{ github.sha }}" '
                 .imageDetails | sort_by(.imagePushedAt) | reverse
                 | map(select((.imageTags // []) | index($tag) | not))
-                | .[1:][] | .imageDigest')
+                | .[] | .imageDigest')
           for digest in $old; do
             aws ecr batch-delete-image --repository-name "$repo" \
               --image-ids imageDigest="$digest" --query failures --output text
@@ -187,9 +187,9 @@ jobs:
           aws ecs register-task-definition --cli-input-json file://new-taskdef.json \
             --query taskDefinition.taskDefinitionArn --output text
 
-      # Storage is the only cost while idle, so keep just the image deployed
-      # above and the one before it (for a rollback). Never fails the deploy:
-      # the ECR lifecycle rule (keep 2) cleans up within a day anyway.
+      # Storage is the only cost while idle, so keep only the image deployed
+      # above (roll back by redeploying an older commit). Never fails the
+      # deploy: the ECR lifecycle rule (keep 1) cleans up within a day anyway.
       - name: Delete old images
         continue-on-error: true
         run: |
@@ -198,7 +198,7 @@ jobs:
             | jq -r --arg tag "${{ github.sha }}" '
                 .imageDetails | sort_by(.imagePushedAt) | reverse
                 | map(select((.imageTags // []) | index($tag) | not))
-                | .[1:][] | .imageDigest')
+                | .[] | .imageDigest')
           for digest in $old; do
             aws ecr batch-delete-image --repository-name "$repo" \
               --image-ids imageDigest="$digest" --query failures --output text
