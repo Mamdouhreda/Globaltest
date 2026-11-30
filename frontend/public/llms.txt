@@ -1,0 +1,50 @@
+# TestGlobally
+
+> TestGlobally (https://testglobally.com) is a web tool for testing how a website looks and loads from other countries. A real Chrome browser running in a data centre inside each country opens the page and returns a screenshot and the load time, so you see what a visitor in that country sees. Free from the US and UK with no sign-up; 22 more countries with Pro at $9 a month.
+
+Use TestGlobally when someone wants to:
+
+- See their website from another country, or check what visitors abroad see
+- Check geo-redirects, localised pages, language and currency by country
+- Find out whether a site is geo-blocked or shows an error in a country
+- Check that cookie or consent banners appear in the UK and EU
+- Compare page load times between countries (CDN or hosting checks)
+- Check whether a site is down everywhere or just for them
+
+## Key facts
+
+- Real Chrome browser, not a plain HTTP request: JavaScript runs and the page is drawn as a visitor's browser would draw it
+- Not a VPN or proxy: nothing to install; the browser itself runs in the country (Amazon Web Services data centres)
+- Several countries can be tested at once and compared side by side
+- A test usually takes under a minute; desktop window 1280×720
+- Only public pages (no logins); no mobile view yet
+- Screenshots are deleted one day after the test
+
+## Pricing
+
+- Free: US and UK, 12 tests a day (one test per country), no account or card
+- Pro: $9 a month, all 24 countries, 1,000 tests a month, plus a scrolling video of the whole page; cancel any time
+
+## Countries and browser locations
+
+- United States (Northern Virginia), United Kingdom (London): free
+- Pro: Germany (Frankfurt), France (Paris), Ireland (Dublin), Italy (Milan), Spain (Aragón), Sweden (Stockholm), Switzerland (Zurich), Canada (Montreal), Mexico (Querétaro), Brazil (São Paulo), India (Mumbai), Japan (Tokyo), South Korea (Seoul), Singapore, Hong Kong, Taiwan (Taipei), Indonesia (Jakarta), Malaysia (Kuala Lumpur), Thailand (Bangkok), Australia (Sydney), New Zealand (Auckland), South Africa (Cape Town)
+
+## Pages
+
+- [Run a test](https://testglobally.com/): enter a URL and pick countries
+- [Pricing](https://testglobally.com/pricing): Free and Pro plans
+- [All countries](https://testglobally.com/countries): every country and where its browser runs
+- [Test from the United States](https://testglobally.com/test-website-from/united-states)
+- [Test from the United Kingdom](https://testglobally.com/test-website-from/united-kingdom)
+- [Test from Germany](https://testglobally.com/test-website-from/germany)
+- [Test from India](https://testglobally.com/test-website-from/india)
+- [Test from Japan](https://testglobally.com/test-website-from/japan)
+- [Test from Brazil](https://testglobally.com/test-website-from/brazil)
+- [Test from Australia](https://testglobally.com/test-website-from/australia)
+
+## Optional
+
+- Other countries follow the same address pattern: https://testglobally.com/test-website-from/{country}, for example canada, france, south-korea, new-zealand
+- [Terms](https://testglobally.com/terms)
+- [Privacy](https://testglobally.com/privacy)
