@@ -253,3 +253,22 @@ jobs:
           workingDirectory: frontend
           wranglerVersion: "4"
           command: deploy
+
+      # Tell Bing, Yandex and the other IndexNow engines to recrawl every page
+      # in the sitemap just deployed. The key must match the file served at
+      # /<key>.txt (frontend/public/<key>.txt). Never fails the deploy.
+      - name: Submit URLs to IndexNow
+        continue-on-error: true
+        env:
+          INDEXNOW_KEY: 8d90d69bf4b8c67ac9bfc5986d54d3e4
+          SITE: testglobally.com
+        run: |
+          urls=$(grep -o '<loc>[^<]*' dist/sitemap.xml | sed 's/<loc>//' | jq -R . | jq -s .)
+          echo "Submitting $(echo "$urls" | jq length) URLs"
+          jq -n --arg host "$SITE" --arg key "$INDEXNOW_KEY" --argjson urls "$urls" \
+            '{host: $host, key: $key, keyLocation: "https://\($host)/\($key).txt", urlList: $urls}' \
+            > indexnow.json
+          code=$(curl -s -o resp.txt -w '%{http_code}' -X POST https://api.indexnow.org/indexnow \
+            -H 'Content-Type: application/json; charset=utf-8' --data @indexnow.json)
+          echo "IndexNow responded HTTP $code"; cat resp.txt
+          [ "$code" = 200 ] || [ "$code" = 202 ]
