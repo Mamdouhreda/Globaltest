@@ -401,7 +401,9 @@ function describeCountries(chosen: Region[], total: number): string {
   if (chosen.length === 0) {
     return 'Choose countries';
   }
-  if (chosen.length === total) {
+  // "All" only when it means every country; on the free plan the total is
+  // just the free ones, so name them instead.
+  if (chosen.length === total && total > 2) {
     return `All ${total} countries`;
   }
   const names = chosen.slice(0, 2).map((region) => region.label).join(', ');
@@ -416,7 +418,7 @@ function countCountries(chosen: Region[], total: number): string {
   if (chosen.length === 1) {
     return chosen[0].label;
   }
-  return chosen.length === total ? `All ${total} countries` : `${chosen.length} countries`;
+  return chosen.length === total && total > 2 ? `All ${total} countries` : `${chosen.length} countries`;
 }
 
 // The countries as a dropdown: a line with the chosen flags that opens a list
