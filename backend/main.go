@@ -168,17 +168,22 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 
 	testID, err := newTestID()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		log.Printf("new test id: %v", err)
+		http.Error(w, testStartFailedMessage, http.StatusInternalServerError)
 		return
 	}
 
-	if !allowTest(w, r, turnstile, region, video) {
+	refund, ok := allowTest(w, r, turnstile, region, video)
+	if !ok {
 		return
 	}
 
 	taskArn, err := runBrowserTestTask(r.Context(), cfg, url, testID, video)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		// The test never ran, so it doesn't count against anyone's allowance.
+		refund()
+		log.Printf("starting test in %s: %v", region, err)
+		http.Error(w, testStartFailedMessage, http.StatusBadGateway)
 		return
 	}
 
@@ -200,6 +205,12 @@ func newTestID() (string, error) {
 }
 
 var testIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// Shown instead of AWS's own error text, which is logged instead.
+const (
+	testStartFailedMessage = "Couldn't start the test. Try again in a moment."
+	resultFailedMessage    = "Couldn't load the result. Try again in a moment."
+)
 
 type resultResponse struct {
 	Status         string `json:"status"` // pending, ok, or error
@@ -227,7 +238,8 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 	bucket := os.Getenv("RESULTS_BUCKET")
 	awsCfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(os.Getenv("RESULTS_BUCKET_REGION")))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		log.Printf("result %s: %v", id, err)
+		http.Error(w, resultFailedMessage, http.StatusInternalServerError)
 		return
 	}
 	client := s3.NewFromConfig(awsCfg)
@@ -243,14 +255,16 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(resultResponse{Status: "pending"})
 			return
 		}
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		log.Printf("result %s: %v", id, err)
+		http.Error(w, resultFailedMessage, http.StatusBadGateway)
 		return
 	}
 	defer obj.Body.Close()
 
 	var res resultResponse
 	if err := json.NewDecoder(obj.Body).Decode(&res); err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		log.Printf("result %s: %v", id, err)
+		http.Error(w, resultFailedMessage, http.StatusBadGateway)
 		return
 	}
 
@@ -261,7 +275,8 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 			Key:    aws.String("results/" + id + ".png"),
 		}, s3.WithPresignExpires(time.Hour))
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
+			log.Printf("result %s: %v", id, err)
+			http.Error(w, resultFailedMessage, http.StatusBadGateway)
 			return
 		}
 		res.Screenshot = screenshot.URL
@@ -273,7 +288,8 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 			Key:    aws.String("results/" + id + ".mp4"),
 		}, s3.WithPresignExpires(time.Hour))
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
+			log.Printf("result %s: %v", id, err)
+			http.Error(w, resultFailedMessage, http.StatusBadGateway)
 			return
 		}
 		res.Video = video.URL

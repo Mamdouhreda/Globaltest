@@ -7,19 +7,19 @@ variable "project_name" {
 variable "rate_limit_per_ip" {
   description = "Tests one IP address may start per day. Each country in a run is one test."
   type        = number
-  default     = 4
+  default     = 6
 }
 
 variable "rate_limit_per_range" {
   description = "Tests one network range (IPv4 /24, IPv6 /48) may start per day."
   type        = number
-  default     = 6
+  default     = 12
 }
 
 variable "rate_limit_global" {
   description = "Tests everyone combined may start per day. This is what caps the bill."
   type        = number
-  default     = 10
+  default     = 50
 }
 
 variable "rate_limit_pro_monthly" {
@@ -37,7 +37,7 @@ variable "clerk_issuer" {
 variable "clerk_authorized_parties" {
   description = "Site origins allowed to send Clerk session tokens."
   type        = list(string)
-  default     = ["https://testglobally.com", "http://localhost:5173"]
+  default     = ["https://testglobally.com"]
 }
 
 variable "site_url" {

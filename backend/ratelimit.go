@@ -45,19 +45,20 @@ type dailyCounter struct {
 
 // allowTest decides whether a Fargate test may start, and writes the error
 // response if it may not. A test costs money, so anything going wrong here
-// refuses the test instead of letting it through.
+// refuses the test instead of letting it through. When it allows one, refund
+// gives the test back, for a caller whose test then fails to start.
 //
 // A signed-in Pro user may test from any region, with video, up to their
 // monthly allowance. Everyone else gets the free regions without video, under
 // the daily per-address limits.
-func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) bool {
+func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) (refund func(), ok bool) {
 	ctx := r.Context()
 
 	ip, err := clientIP(r.RemoteAddr)
 	if err != nil {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "couldn't identify the client", http.StatusInternalServerError)
-		return false
+		return nil, false
 	}
 
 	pro := false
@@ -68,13 +69,13 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	case err != nil:
 		log.Printf("auth: %v", err)
 		http.Error(w, signInExpiredMessage, http.StatusUnauthorized)
-		return false
+		return nil, false
 	default:
 		a, err = loadAccount(ctx, userID)
 		if err != nil {
 			log.Printf("rate limit: loading account: %v", err)
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-			return false
+			return nil, false
 		}
 		pro = a.isPro()
 	}
@@ -83,11 +84,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	if !pro {
 		if !freeRegions[region] {
 			http.Error(w, proOnlyRegionMessage(region), http.StatusForbidden)
-			return false
+			return nil, false
 		}
 		if video {
 			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
-			return false
+			return nil, false
 		}
 	}
 
@@ -99,11 +100,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		if err != nil {
 			log.Printf("turnstile: %v", err)
 			http.Error(w, "couldn't run the bot check", http.StatusBadGateway)
-			return false
+			return nil, false
 		}
 		if !human {
 			http.Error(w, botCheckFailedMessage, http.StatusForbidden)
-			return false
+			return nil, false
 		}
 	}
 
@@ -111,11 +112,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	if table == "" {
 		// Only local dev runs without the table; on Lambda it's a broken deploy.
 		if os.Getenv("AWS_LAMBDA_RUNTIME_API") == "" {
-			return true
+			return func() {}, true
 		}
 		log.Print("rate limit: RATE_LIMIT_TABLE is not set")
 		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return false
+		return nil, false
 	}
 
 	now := time.Now().UTC()
@@ -135,24 +136,29 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	if err != nil {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return false
+		return nil, false
 	}
 
 	client, err := dynamoClient(ctx)
 	if err != nil {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return false
+		return nil, false
 	}
 
+	// A request turned away by one counter gives back what it took from the
+	// ones before, so a refused test never uses up anyone's allowance.
+	var taken []dailyCounter
 	for _, counter := range counters {
 		allowed, err := takeFromCounter(ctx, client, table, counter, expires)
 		if err != nil {
 			log.Printf("rate limit: %s: %v", counter.key, err)
+			refundCounters(client, table, taken)
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-			return false
+			return nil, false
 		}
 		if !allowed {
+			refundCounters(client, table, taken)
 			if counter.message == globalLimitMessage {
 				log.Printf("rate limit: global daily cap of %d reached", counter.limit)
 			}
@@ -160,10 +166,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 				w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
 			}
 			http.Error(w, counter.message, http.StatusTooManyRequests)
-			return false
+			return nil, false
 		}
+		taken = append(taken, counter)
 	}
-	return true
+	return func() { refundCounters(client, table, taken) }, true
 }
 
 // clientIP parses the address API Gateway saw the connection come from. On
@@ -250,6 +257,35 @@ func takeFromCounter(ctx context.Context, client *dynamodb.Client, table string,
 		return false, err
 	}
 	return true, nil
+}
+
+// refundCounters gives back one test to each counter: for a test that was
+// counted but then refused by a later counter, or that never started. It runs
+// on its own short deadline so a cancelled request still gets its refund, and
+// a failure is only logged, since the counters reset on their own.
+func refundCounters(client *dynamodb.Client, table string, counters []dailyCounter) {
+	if len(counters) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	for _, counter := range counters {
+		_, err := client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+			TableName: aws.String(table),
+			Key: map[string]types.AttributeValue{
+				"id": &types.AttributeValueMemberS{Value: counter.key},
+			},
+			UpdateExpression:    aws.String("ADD tests :minusOne"),
+			ConditionExpression: aws.String("tests > :zero"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":minusOne": &types.AttributeValueMemberN{Value: "-1"},
+				":zero":     &types.AttributeValueMemberN{Value: "0"},
+			},
+		})
+		if err != nil {
+			log.Printf("rate limit: refunding %s: %v", counter.key, err)
+		}
+	}
 }
 
 // secondsUntilTomorrow is when the daily counters reset, at midnight UTC.

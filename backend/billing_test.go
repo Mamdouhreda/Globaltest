@@ -33,7 +33,7 @@ func TestFreeVisitorsGetFreeRegionsWithoutVideo(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/url", nil)
 		r.RemoteAddr = "203.0.113.7"
 		w := httptest.NewRecorder()
-		allowed := allowTest(w, r, "", c.region, c.video)
+		_, allowed := allowTest(w, r, "", c.region, c.video)
 		got := w.Code
 		if allowed {
 			got = http.StatusOK
@@ -50,7 +50,7 @@ func TestBrokenSignInIsRefusedNotTreatedAsFree(t *testing.T) {
 	r.RemoteAddr = "203.0.113.7"
 	r.Header.Set("Authorization", "Basic abc")
 	w := httptest.NewRecorder()
-	if allowTest(w, r, "", "us", false) || w.Code != http.StatusUnauthorized {
+	if _, ok := allowTest(w, r, "", "us", false); ok || w.Code != http.StatusUnauthorized {
 		t.Errorf("got %d, want 401", w.Code)
 	}
 }

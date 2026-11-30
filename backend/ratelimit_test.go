@@ -96,7 +96,7 @@ func TestAllowTestRefusesWhenLambdaHasNoTable(t *testing.T) {
 	r.RemoteAddr = "203.0.113.7"
 	w := httptest.NewRecorder()
 
-	if allowTest(w, r, "", "us", false) {
+	if _, ok := allowTest(w, r, "", "us", false); ok {
 		t.Fatal("allowTest let a test through with no rate limit table")
 	}
 	if w.Code != http.StatusServiceUnavailable {

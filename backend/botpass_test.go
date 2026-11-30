@@ -52,7 +52,7 @@ func TestAllowTestAcceptsAPassRepeatedly(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/url", nil)
 		r.RemoteAddr = ip.String()
 		w := httptest.NewRecorder()
-		if !allowTest(w, r, pass, "us", false) {
+		if _, ok := allowTest(w, r, pass, "us", false); !ok {
 			t.Fatalf("allowTest refused a valid pass: %d %s", w.Code, w.Body)
 		}
 	}
