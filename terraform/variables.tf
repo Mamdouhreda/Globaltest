@@ -7,19 +7,19 @@ variable "project_name" {
 variable "rate_limit_per_ip" {
   description = "Tests one IP address may start per day. Each country in a run is one test."
   type        = number
-  default     = 15
+  default     = 4
 }
 
 variable "rate_limit_per_range" {
   description = "Tests one network range (IPv4 /24, IPv6 /48) may start per day."
   type        = number
-  default     = 60
+  default     = 6
 }
 
 variable "rate_limit_global" {
   description = "Tests everyone combined may start per day. This is what caps the bill."
   type        = number
-  default     = 500
+  default     = 10
 }
 
 variable "rate_limit_pro_monthly" {
