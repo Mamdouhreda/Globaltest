@@ -137,6 +137,26 @@ resource "aws_ecr_repository" "browser_tester" {
   tags = var.tags
 }
 
+# Every deploy pushes a new image tagged with its commit, so without this the
+# old ones pile up and are billed. Two are kept: the newest, and one before it
+# in case a deploy pushes an image but fails before switching to it. ECR runs
+# the rule by itself, within a day of a push.
+resource "aws_ecr_lifecycle_policy" "browser_tester" {
+  repository = aws_ecr_repository.browser_tester.name
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Keep the 2 newest images"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 2
+      }
+      action = { type = "expire" }
+    }]
+  })
+}
+
 # ---------------------------------------------------------------------------
 # IAM
 # ---------------------------------------------------------------------------

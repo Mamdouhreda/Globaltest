@@ -96,19 +96,239 @@ output "brazil" {
   }
 }
 
+output "canada" {
+  description = "Canada region infrastructure outputs."
+  value = {
+    cluster_name        = module.canada.cluster_name
+    cluster_arn         = module.canada.cluster_arn
+    vpc_id              = module.canada.vpc_id
+    public_subnet_ids   = module.canada.public_subnet_ids
+    security_group_id   = module.canada.security_group_id
+    ecr_repository_url  = module.canada.ecr_repository_url
+    task_execution_role = module.canada.task_execution_role_arn
+    task_role           = module.canada.task_role_arn
+  }
+}
+
+output "france" {
+  description = "France region infrastructure outputs."
+  value = {
+    cluster_name        = module.france.cluster_name
+    cluster_arn         = module.france.cluster_arn
+    vpc_id              = module.france.vpc_id
+    public_subnet_ids   = module.france.public_subnet_ids
+    security_group_id   = module.france.security_group_id
+    ecr_repository_url  = module.france.ecr_repository_url
+    task_execution_role = module.france.task_execution_role_arn
+    task_role           = module.france.task_role_arn
+  }
+}
+
+output "sweden" {
+  description = "Sweden region infrastructure outputs."
+  value = {
+    cluster_name        = module.sweden.cluster_name
+    cluster_arn         = module.sweden.cluster_arn
+    vpc_id              = module.sweden.vpc_id
+    public_subnet_ids   = module.sweden.public_subnet_ids
+    security_group_id   = module.sweden.security_group_id
+    ecr_repository_url  = module.sweden.ecr_repository_url
+    task_execution_role = module.sweden.task_execution_role_arn
+    task_role           = module.sweden.task_role_arn
+  }
+}
+
+output "japan" {
+  description = "Japan region infrastructure outputs."
+  value = {
+    cluster_name        = module.japan.cluster_name
+    cluster_arn         = module.japan.cluster_arn
+    vpc_id              = module.japan.vpc_id
+    public_subnet_ids   = module.japan.public_subnet_ids
+    security_group_id   = module.japan.security_group_id
+    ecr_repository_url  = module.japan.ecr_repository_url
+    task_execution_role = module.japan.task_execution_role_arn
+    task_role           = module.japan.task_role_arn
+  }
+}
+
+output "southkorea" {
+  description = "South Korea region infrastructure outputs."
+  value = {
+    cluster_name        = module.southkorea.cluster_name
+    cluster_arn         = module.southkorea.cluster_arn
+    vpc_id              = module.southkorea.vpc_id
+    public_subnet_ids   = module.southkorea.public_subnet_ids
+    security_group_id   = module.southkorea.security_group_id
+    ecr_repository_url  = module.southkorea.ecr_repository_url
+    task_execution_role = module.southkorea.task_execution_role_arn
+    task_role           = module.southkorea.task_role_arn
+  }
+}
+
+output "singapore" {
+  description = "Singapore region infrastructure outputs."
+  value = {
+    cluster_name        = module.singapore.cluster_name
+    cluster_arn         = module.singapore.cluster_arn
+    vpc_id              = module.singapore.vpc_id
+    public_subnet_ids   = module.singapore.public_subnet_ids
+    security_group_id   = module.singapore.security_group_id
+    ecr_repository_url  = module.singapore.ecr_repository_url
+    task_execution_role = module.singapore.task_execution_role_arn
+    task_role           = module.singapore.task_role_arn
+  }
+}
+
+output "switzerland" {
+  description = "Switzerland region infrastructure outputs."
+  value = {
+    cluster_name        = module.switzerland.cluster_name
+    cluster_arn         = module.switzerland.cluster_arn
+    vpc_id              = module.switzerland.vpc_id
+    public_subnet_ids   = module.switzerland.public_subnet_ids
+    security_group_id   = module.switzerland.security_group_id
+    ecr_repository_url  = module.switzerland.ecr_repository_url
+    task_execution_role = module.switzerland.task_execution_role_arn
+    task_role           = module.switzerland.task_role_arn
+  }
+}
+output "italy" {
+  description = "Italy region infrastructure outputs."
+  value = {
+    cluster_name        = module.italy.cluster_name
+    cluster_arn         = module.italy.cluster_arn
+    vpc_id              = module.italy.vpc_id
+    public_subnet_ids   = module.italy.public_subnet_ids
+    security_group_id   = module.italy.security_group_id
+    ecr_repository_url  = module.italy.ecr_repository_url
+    task_execution_role = module.italy.task_execution_role_arn
+    task_role           = module.italy.task_role_arn
+  }
+}
+output "spain" {
+  description = "Spain region infrastructure outputs."
+  value = {
+    cluster_name        = module.spain.cluster_name
+    cluster_arn         = module.spain.cluster_arn
+    vpc_id              = module.spain.vpc_id
+    public_subnet_ids   = module.spain.public_subnet_ids
+    security_group_id   = module.spain.security_group_id
+    ecr_repository_url  = module.spain.ecr_repository_url
+    task_execution_role = module.spain.task_execution_role_arn
+    task_role           = module.spain.task_role_arn
+  }
+}
+output "southafrica" {
+  description = "South Africa region infrastructure outputs."
+  value = {
+    cluster_name        = module.southafrica.cluster_name
+    cluster_arn         = module.southafrica.cluster_arn
+    vpc_id              = module.southafrica.vpc_id
+    public_subnet_ids   = module.southafrica.public_subnet_ids
+    security_group_id   = module.southafrica.security_group_id
+    ecr_repository_url  = module.southafrica.ecr_repository_url
+    task_execution_role = module.southafrica.task_execution_role_arn
+    task_role           = module.southafrica.task_role_arn
+  }
+}
+output "hongkong" {
+  description = "Hong Kong region infrastructure outputs."
+  value = {
+    cluster_name        = module.hongkong.cluster_name
+    cluster_arn         = module.hongkong.cluster_arn
+    vpc_id              = module.hongkong.vpc_id
+    public_subnet_ids   = module.hongkong.public_subnet_ids
+    security_group_id   = module.hongkong.security_group_id
+    ecr_repository_url  = module.hongkong.ecr_repository_url
+    task_execution_role = module.hongkong.task_execution_role_arn
+    task_role           = module.hongkong.task_role_arn
+  }
+}
+output "taiwan" {
+  description = "Taiwan region infrastructure outputs."
+  value = {
+    cluster_name        = module.taiwan.cluster_name
+    cluster_arn         = module.taiwan.cluster_arn
+    vpc_id              = module.taiwan.vpc_id
+    public_subnet_ids   = module.taiwan.public_subnet_ids
+    security_group_id   = module.taiwan.security_group_id
+    ecr_repository_url  = module.taiwan.ecr_repository_url
+    task_execution_role = module.taiwan.task_execution_role_arn
+    task_role           = module.taiwan.task_role_arn
+  }
+}
+output "indonesia" {
+  description = "Indonesia region infrastructure outputs."
+  value = {
+    cluster_name        = module.indonesia.cluster_name
+    cluster_arn         = module.indonesia.cluster_arn
+    vpc_id              = module.indonesia.vpc_id
+    public_subnet_ids   = module.indonesia.public_subnet_ids
+    security_group_id   = module.indonesia.security_group_id
+    ecr_repository_url  = module.indonesia.ecr_repository_url
+    task_execution_role = module.indonesia.task_execution_role_arn
+    task_role           = module.indonesia.task_role_arn
+  }
+}
+output "malaysia" {
+  description = "Malaysia region infrastructure outputs."
+  value = {
+    cluster_name        = module.malaysia.cluster_name
+    cluster_arn         = module.malaysia.cluster_arn
+    vpc_id              = module.malaysia.vpc_id
+    public_subnet_ids   = module.malaysia.public_subnet_ids
+    security_group_id   = module.malaysia.security_group_id
+    ecr_repository_url  = module.malaysia.ecr_repository_url
+    task_execution_role = module.malaysia.task_execution_role_arn
+    task_role           = module.malaysia.task_role_arn
+  }
+}
+output "thailand" {
+  description = "Thailand region infrastructure outputs."
+  value = {
+    cluster_name        = module.thailand.cluster_name
+    cluster_arn         = module.thailand.cluster_arn
+    vpc_id              = module.thailand.vpc_id
+    public_subnet_ids   = module.thailand.public_subnet_ids
+    security_group_id   = module.thailand.security_group_id
+    ecr_repository_url  = module.thailand.ecr_repository_url
+    task_execution_role = module.thailand.task_execution_role_arn
+    task_role           = module.thailand.task_role_arn
+  }
+}
+output "newzealand" {
+  description = "New Zealand region infrastructure outputs."
+  value = {
+    cluster_name        = module.newzealand.cluster_name
+    cluster_arn         = module.newzealand.cluster_arn
+    vpc_id              = module.newzealand.vpc_id
+    public_subnet_ids   = module.newzealand.public_subnet_ids
+    security_group_id   = module.newzealand.security_group_id
+    ecr_repository_url  = module.newzealand.ecr_repository_url
+    task_execution_role = module.newzealand.task_execution_role_arn
+    task_role           = module.newzealand.task_role_arn
+  }
+}
+output "mexico" {
+  description = "Mexico region infrastructure outputs."
+  value = {
+    cluster_name        = module.mexico.cluster_name
+    cluster_arn         = module.mexico.cluster_arn
+    vpc_id              = module.mexico.vpc_id
+    public_subnet_ids   = module.mexico.public_subnet_ids
+    security_group_id   = module.mexico.security_group_id
+    ecr_repository_url  = module.mexico.ecr_repository_url
+    task_execution_role = module.mexico.task_execution_role_arn
+    task_role           = module.mexico.task_role_arn
+  }
+}
+
 output "backend" {
   description = "Backend control-plane (Lambda) infrastructure outputs."
   value = {
     ecr_repository_url = aws_ecr_repository.backend.repository_url
     lambda_role        = aws_iam_role.backend_lambda.arn
     invoke_url         = aws_apigatewayv2_stage.backend.invoke_url
-  }
-}
-
-output "frontend" {
-  description = "Frontend (S3 static website) infrastructure outputs."
-  value = {
-    bucket_name = aws_s3_bucket.frontend.id
-    website_url = "http://${aws_s3_bucket_website_configuration.frontend.website_endpoint}"
   }
 }

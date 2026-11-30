@@ -2,7 +2,7 @@
 
 Infrastructure-as-code for GlobalTest's AWS ECS/Fargate browser-testing backend. See [../PROJECT_SUMMARY.md](../PROJECT_SUMMARY.md) for the overall architecture.
 
-This is **Phase 1 — infrastructure only**: VPC, ECS cluster, ECR repo, IAM roles, and security group, per region (UK, US, Germany, Australia, Ireland, India, Brazil). There is no ECS task definition yet and no code that launches a Fargate task — that comes once the Go + Chromium container image exists (Phase 2 onward). There's also no S3 bucket yet — one will be added later, likely for hosting frontend static files rather than screenshots.
+This is **Phase 1 — infrastructure only**: VPC, ECS cluster, ECR repo, IAM roles, and security group, per region (24 countries; see `regions` in `variables.tf`). There is no ECS task definition yet and no code that launches a Fargate task — that comes once the Go + Chromium container image exists (Phase 2 onward). There's also no S3 bucket yet — one will be added later, likely for hosting frontend static files rather than screenshots.
 
 ## Why this costs $0 while idle
 
@@ -35,11 +35,13 @@ terraform/
 
 Adding a new testing region later means adding one more `module "..." { source = "./modules/ecs-region" ... }` block in `main.tf` — no duplication of the underlying resources.
 
-A new region also needs an entry in `variables.tf` (`regions` and `vpc_cidrs`), a provider alias in `providers.tf`, the backend Lambda's `FARGATE_<REGION>_*` variables and IAM statements in `main.tf`, the deploy role in `github-oidc.tf`, the `browser-tester` matrix in `.github/workflows/deploy.yml`, `testingRegions` in `backend/fargate.go` and `REGIONS` in `frontend/src/main.tsx`.
+A new region also needs an entry in `variables.tf` (`regions` and `vpc_cidrs`), a provider alias in `providers.tf`, the backend Lambda's `FARGATE_<REGION>` variable and IAM statements in `main.tf`, the deploy role in `github-oidc.tf`, the `browser-tester` matrix in `.github/workflows/deploy.yml`, `testingRegions` in `backend/fargate.go` and `REGIONS` in `frontend/src/main.tsx`.
 
 ## Opt-in regions
 
 Regions launched after March 2019 (e.g. UAE `me-central-1`) are disabled in new AWS accounts, and `terraform plan` fails until the region is enabled with `aws account enable-region --region-name <region>`.
+
+Bahrain (`me-south-1`) was dropped on 2026-11-30: its API endpoints timed out even from inside AWS.
 
 UAE was tried and dropped: AWS reported availability zone `mec1-az2` as unavailable, and the region's subnet and ECS cluster creation never completed.
 

@@ -40,6 +40,12 @@ var freeRegions = map[string]bool{"us": true, "uk": true, "germany": true, "indi
 var regionNames = map[string]string{
 	"uk": "the UK", "us": "the US", "germany": "Germany", "australia": "Australia",
 	"ireland": "Ireland", "india": "India", "brazil": "Brazil",
+	"canada": "Canada", "france": "France", "sweden": "Sweden", "japan": "Japan",
+	"southkorea": "South Korea", "singapore": "Singapore",
+	"switzerland": "Switzerland", "italy": "Italy", "spain": "Spain",
+	"southafrica": "South Africa", "hongkong": "Hong Kong",
+	"taiwan": "Taiwan", "indonesia": "Indonesia", "malaysia": "Malaysia",
+	"thailand": "Thailand", "newzealand": "New Zealand", "mexico": "Mexico",
 }
 
 const (

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AE, AU, BH, BR, CA, CH, DE, ES, FR, GB, HK, ID, IE, IN, IT, JP, KR, MX, MY, NZ, SE, SG, TH, TW, US, ZA } from 'country-flag-icons/react/3x2';
+import { AU, BH, BR, CA, CH, DE, ES, FR, GB, HK, ID, IE, IN, IT, JP, KR, MX, MY, NZ, SE, SG, TH, TW, US, ZA } from 'country-flag-icons/react/3x2';
 import facebookBrazil from './assets/example-facebook-brazil.png';
 import facebookGermany from './assets/example-facebook-germany.png';
 import facebookIndia from './assets/example-facebook-india.png';
@@ -69,7 +69,8 @@ type Region = { value: string; label: string; flag: React.ReactNode; area: strin
 // Flags are SVGs because Windows has no flag emoji.
 const COUNTRIES: Region[] = [
   // Pins sit on the cities the browsers run in: London, Northern Virginia,
-  // Frankfurt, Sydney, Dublin, Mumbai and São Paulo.
+  // Frankfurt, Sydney, Dublin, Mumbai, São Paulo, Montreal, Paris, Stockholm,
+  // Tokyo, Seoul, Singapore,
   { value: 'uk', label: 'United Kingdom', flag: <GB className="flag" />, area: 'Europe', city: 'London', keywords: 'Britain England', pin: { x: 49.97, y: 20.96 } },
   { value: 'us', label: 'United States', flag: <US className="flag" />, area: 'Americas', city: 'Virginia', keywords: 'USA America', pin: { x: 28.47, y: 30.15 } },
   { value: 'germany', label: 'Germany', flag: <DE className="flag" />, area: 'Europe', city: 'Frankfurt', pin: { x: 52.42, y: 21.99 } },
@@ -77,27 +78,27 @@ const COUNTRIES: Region[] = [
   { value: 'ireland', label: 'Ireland', flag: <IE className="flag" />, area: 'Europe', city: 'Dublin', pin: { x: 48.25, y: 19.63 } },
   { value: 'india', label: 'India', flag: <IN className="flag" />, area: 'Asia Pacific', city: 'Mumbai', pin: { x: 70.25, y: 44.78 } },
   { value: 'brazil', label: 'Brazil', flag: <BR className="flag" />, area: 'Americas', city: 'São Paulo', pin: { x: 37.06, y: 76.18 } },
-  // More countries with an AWS region, on the region's city or, where
-  // AWS names only the country, its largest city.
+  { value: 'canada', label: 'Canada', flag: <CA className="flag" />, area: 'Americas', city: 'Montreal', pin: { x: 29.56, y: 25.37 } },
+  { value: 'france', label: 'France', flag: <FR className="flag" />, area: 'Europe', city: 'Paris', pin: { x: 50.65, y: 22.9 } },
+  { value: 'sweden', label: 'Sweden', flag: <SE className="flag" />, area: 'Europe', city: 'Stockholm', pin: { x: 55.02, y: 15.2 } },
+  { value: 'japan', label: 'Japan', flag: <JP className="flag" />, area: 'Asia Pacific', city: 'Tokyo', pin: { x: 88.8, y: 32.59 } },
+  { value: 'southkorea', label: 'South Korea', flag: <KR className="flag" />, area: 'Asia Pacific', city: 'Seoul', pin: { x: 85.27, y: 31.2 } },
+  { value: 'singapore', label: 'Singapore', flag: <SG className="flag" />, area: 'Asia Pacific', city: 'Singapore', pin: { x: 78.84, y: 57.83 } },
+  // Hong Kong, Jakarta, Milan, Kuala Lumpur, Querétaro, Auckland,
+  // Cape Town, Aragón, Zurich, Taipei and Bangkok.
+  // Bahrain's AWS region was unreachable on 2026-11-30, so it isn't deployed.
   { value: 'bahrain', label: 'Bahrain', flag: <BH className="flag" />, area: 'Middle East and Africa', pin: { x: 64.04, y: 39.65 }, soon: true },
-  { value: 'canada', label: 'Canada', flag: <CA className="flag" />, area: 'Americas', pin: { x: 29.56, y: 25.37 }, soon: true },
-  { value: 'france', label: 'France', flag: <FR className="flag" />, area: 'Europe', pin: { x: 50.65, y: 22.9 }, soon: true },
-  { value: 'hongkong', label: 'Hong Kong', flag: <HK className="flag" />, area: 'Asia Pacific', pin: { x: 81.71, y: 42.41 }, soon: true },
-  { value: 'indonesia', label: 'Indonesia', flag: <ID className="flag" />, area: 'Asia Pacific', pin: { x: 79.68, y: 63.39 }, soon: true },
-  { value: 'italy', label: 'Italy', flag: <IT className="flag" />, area: 'Europe', pin: { x: 52.55, y: 25.4 }, soon: true },
-  { value: 'japan', label: 'Japan', flag: <JP className="flag" />, area: 'Asia Pacific', pin: { x: 88.8, y: 32.59 }, soon: true },
-  { value: 'malaysia', label: 'Malaysia', flag: <MY className="flag" />, area: 'Asia Pacific', pin: { x: 78.25, y: 56.51 }, soon: true },
-  { value: 'mexico', label: 'Mexico', flag: <MX className="flag" />, area: 'Americas', pin: { x: 22.11, y: 43.68 }, soon: true },
-  { value: 'newzealand', label: 'New Zealand', flag: <NZ className="flag" />, area: 'Asia Pacific', pin: { x: 98.54, y: 85.93 }, soon: true },
-  { value: 'singapore', label: 'Singapore', flag: <SG className="flag" />, area: 'Asia Pacific', pin: { x: 78.84, y: 57.83 }, soon: true },
-  { value: 'southafrica', label: 'South Africa', flag: <ZA className="flag" />, area: 'Middle East and Africa', pin: { x: 55.12, y: 83.76 }, soon: true },
-  { value: 'southkorea', label: 'South Korea', flag: <KR className="flag" />, area: 'Asia Pacific', pin: { x: 85.27, y: 31.2 }, soon: true },
-  { value: 'spain', label: 'Spain', flag: <ES className="flag" />, area: 'Europe', pin: { x: 49.76, y: 28.2 }, soon: true },
-  { value: 'sweden', label: 'Sweden', flag: <SE className="flag" />, area: 'Europe', pin: { x: 55.02, y: 15.2 }, soon: true },
-  { value: 'switzerland', label: 'Switzerland', flag: <CH className="flag" />, area: 'Europe', pin: { x: 52.37, y: 23.99 }, soon: true },
-  { value: 'taiwan', label: 'Taiwan', flag: <TW className="flag" />, area: 'Asia Pacific', pin: { x: 83.77, y: 40.42 }, soon: true },
-  { value: 'thailand', label: 'Thailand', flag: <TH className="flag" />, area: 'Asia Pacific', pin: { x: 77.92, y: 48.71 }, soon: true },
-  { value: 'uae', label: 'United Arab Emirates', flag: <AE className="flag" />, area: 'Middle East and Africa', pin: { x: 65.35, y: 40.29 }, soon: true },
+  { value: 'hongkong', label: 'Hong Kong', flag: <HK className="flag" />, area: 'Asia Pacific', city: 'Hong Kong', pin: { x: 81.71, y: 42.41 } },
+  { value: 'indonesia', label: 'Indonesia', flag: <ID className="flag" />, area: 'Asia Pacific', city: 'Jakarta', pin: { x: 79.68, y: 63.39 } },
+  { value: 'italy', label: 'Italy', flag: <IT className="flag" />, area: 'Europe', city: 'Milan', pin: { x: 52.55, y: 25.4 } },
+  { value: 'malaysia', label: 'Malaysia', flag: <MY className="flag" />, area: 'Asia Pacific', city: 'Kuala Lumpur', pin: { x: 78.25, y: 56.51 } },
+  { value: 'mexico', label: 'Mexico', flag: <MX className="flag" />, area: 'Americas', city: 'Querétaro', pin: { x: 22.11, y: 43.68 } },
+  { value: 'newzealand', label: 'New Zealand', flag: <NZ className="flag" />, area: 'Asia Pacific', city: 'Auckland', pin: { x: 98.54, y: 85.93 } },
+  { value: 'southafrica', label: 'South Africa', flag: <ZA className="flag" />, area: 'Middle East and Africa', city: 'Cape Town', pin: { x: 55.12, y: 83.76 } },
+  { value: 'spain', label: 'Spain', flag: <ES className="flag" />, area: 'Europe', city: 'Aragón', pin: { x: 49.76, y: 28.2 } },
+  { value: 'switzerland', label: 'Switzerland', flag: <CH className="flag" />, area: 'Europe', city: 'Zurich', pin: { x: 52.37, y: 23.99 } },
+  { value: 'taiwan', label: 'Taiwan', flag: <TW className="flag" />, area: 'Asia Pacific', city: 'Taipei', pin: { x: 83.77, y: 40.42 } },
+  { value: 'thailand', label: 'Thailand', flag: <TH className="flag" />, area: 'Asia Pacific', city: 'Bangkok', pin: { x: 77.92, y: 48.71 } },
 ];
 
 const REGIONS: Region[] = [

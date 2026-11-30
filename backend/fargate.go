@@ -19,31 +19,43 @@ import (
 // infrastructure — see terraform/outputs.tf for where these values come from.
 type regionConfig struct {
 	awsRegion         string
-	clusterARN        string
+	clusterARN        string // the cluster's name or ARN
 	subnetIDs         []string
 	securityGroupID   string
-	taskDefinitionARN string
+	taskDefinitionARN string // the family or ARN
 }
 
 const browserTesterContainerName = "browser-tester"
 
 // testingRegions lists every supported testing region. Each needs a matching
-// set of FARGATE_<REGION>_* environment variables (see terraform/main.tf).
-var testingRegions = []string{"uk", "us", "germany", "australia", "ireland", "india", "brazil"}
+// FARGATE_<REGION> environment variable (see terraform/main.tf).
+var testingRegions = []string{"uk", "us", "germany", "australia", "ireland", "india", "brazil",
+	"canada", "france", "sweden", "japan", "southkorea", "singapore",
+	"switzerland", "italy", "spain", "southafrica", "hongkong", "taiwan",
+	"indonesia", "malaysia", "thailand", "newzealand", "mexico"}
 
 // loadRegionConfigs reads per-region Fargate settings from environment
-// variables, one set per supported testing region.
+// variables, one per supported testing region:
+// FARGATE_<REGION>="aws-region;subnet,subnet;security-group". The cluster and
+// task definition names follow from FARGATE_NAME_PREFIX, as the Terraform
+// module names them, which keeps the variables within Lambda's 4 KB. A region
+// whose variable is missing or malformed is left out.
 func loadRegionConfigs() map[string]regionConfig {
 	configs := make(map[string]regionConfig, len(testingRegions))
+	namePrefix := os.Getenv("FARGATE_NAME_PREFIX")
 
 	for _, region := range testingRegions {
-		prefix := "FARGATE_" + strings.ToUpper(region) + "_"
+		parts := strings.Split(os.Getenv("FARGATE_"+strings.ToUpper(region)), ";")
+		if len(parts) != 3 {
+			continue
+		}
+		name := namePrefix + "-" + region
 		configs[region] = regionConfig{
-			awsRegion:         os.Getenv(prefix + "AWS_REGION"),
-			clusterARN:        os.Getenv(prefix + "CLUSTER_ARN"),
-			subnetIDs:         splitCommaList(os.Getenv(prefix + "SUBNET_IDS")),
-			securityGroupID:   os.Getenv(prefix + "SECURITY_GROUP_ID"),
-			taskDefinitionARN: os.Getenv(prefix + "TASK_DEFINITION_ARN"),
+			awsRegion:         parts[0],
+			clusterARN:        name + "-cluster",
+			subnetIDs:         splitCommaList(parts[1]),
+			securityGroupID:   parts[2],
+			taskDefinitionARN: name + "-browser-tester",
 		}
 	}
 

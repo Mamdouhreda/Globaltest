@@ -88,6 +88,8 @@ data "aws_iam_policy_document" "github_deploy" {
       "ecr:BatchCheckLayerAvailability",
       "ecr:BatchGetImage",
       "ecr:CompleteLayerUpload",
+      "ecr:BatchDeleteImage",
+      "ecr:DescribeImages",
       "ecr:GetDownloadUrlForLayer",
       "ecr:InitiateLayerUpload",
       "ecr:PutImage",
@@ -102,6 +104,23 @@ data "aws_iam_policy_document" "github_deploy" {
       module.ireland.ecr_repository_arn,
       module.india.ecr_repository_arn,
       module.brazil.ecr_repository_arn,
+      module.canada.ecr_repository_arn,
+      module.france.ecr_repository_arn,
+      module.sweden.ecr_repository_arn,
+      module.japan.ecr_repository_arn,
+      module.southkorea.ecr_repository_arn,
+      module.singapore.ecr_repository_arn,
+      module.switzerland.ecr_repository_arn,
+      module.italy.ecr_repository_arn,
+      module.spain.ecr_repository_arn,
+      module.southafrica.ecr_repository_arn,
+      module.hongkong.ecr_repository_arn,
+      module.taiwan.ecr_repository_arn,
+      module.indonesia.ecr_repository_arn,
+      module.malaysia.ecr_repository_arn,
+      module.thailand.ecr_repository_arn,
+      module.newzealand.ecr_repository_arn,
+      module.mexico.ecr_repository_arn,
     ]
   }
 
@@ -127,7 +146,41 @@ data "aws_iam_policy_document" "github_deploy" {
       module.india.task_execution_role_arn,
       module.india.task_role_arn,
       module.brazil.task_execution_role_arn,
+      module.canada.task_execution_role_arn,
+      module.france.task_execution_role_arn,
+      module.sweden.task_execution_role_arn,
+      module.japan.task_execution_role_arn,
+      module.southkorea.task_execution_role_arn,
+      module.singapore.task_execution_role_arn,
+      module.switzerland.task_execution_role_arn,
+      module.italy.task_execution_role_arn,
+      module.spain.task_execution_role_arn,
+      module.southafrica.task_execution_role_arn,
+      module.hongkong.task_execution_role_arn,
+      module.taiwan.task_execution_role_arn,
+      module.indonesia.task_execution_role_arn,
+      module.malaysia.task_execution_role_arn,
+      module.thailand.task_execution_role_arn,
+      module.newzealand.task_execution_role_arn,
+      module.mexico.task_execution_role_arn,
       module.brazil.task_role_arn,
+      module.canada.task_role_arn,
+      module.france.task_role_arn,
+      module.sweden.task_role_arn,
+      module.japan.task_role_arn,
+      module.southkorea.task_role_arn,
+      module.singapore.task_role_arn,
+      module.switzerland.task_role_arn,
+      module.italy.task_role_arn,
+      module.spain.task_role_arn,
+      module.southafrica.task_role_arn,
+      module.hongkong.task_role_arn,
+      module.taiwan.task_role_arn,
+      module.indonesia.task_role_arn,
+      module.malaysia.task_role_arn,
+      module.thailand.task_role_arn,
+      module.newzealand.task_role_arn,
+      module.mexico.task_role_arn,
     ]
   }
 
@@ -143,16 +196,6 @@ data "aws_iam_policy_document" "github_deploy" {
       "arn:aws:ssm:${var.regions.us}:${data.aws_caller_identity.current.account_id}:parameter/${var.project_name}/backend-image-tag",
       "arn:aws:ssm:${var.regions.us}:${data.aws_caller_identity.current.account_id}:parameter/${var.project_name}/browser-tester-image-tag",
     ]
-  }
-
-  statement {
-    actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.frontend.arn]
-  }
-
-  statement {
-    actions   = ["s3:PutObject", "s3:DeleteObject"]
-    resources = ["${aws_s3_bucket.frontend.arn}/*"]
   }
 }
 

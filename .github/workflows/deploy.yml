@@ -88,6 +88,24 @@ jobs:
             --output text --query LastUpdateStatus
           aws lambda wait function-updated --function-name "$PROJECT-backend"
 
+      # Storage is the only cost while idle, so keep just the image deployed
+      # above and the one before it (for a rollback). Never fails the deploy:
+      # the ECR lifecycle rule (keep 2) cleans up within a day anyway.
+      - name: Delete old images
+        continue-on-error: true
+        run: |
+          repo="$PROJECT-backend"
+          old=$(aws ecr describe-images --repository-name "$repo" --output json \
+            | jq -r --arg tag "${{ github.sha }}" '
+                .imageDetails | sort_by(.imagePushedAt) | reverse
+                | map(select((.imageTags // []) | index($tag) | not))
+                | .[1:][] | .imageDigest')
+          for digest in $old; do
+            aws ecr batch-delete-image --repository-name "$repo" \
+              --image-ids imageDigest="$digest" --query failures --output text
+          done
+          echo "Deleted $(echo $old | wc -w) old image(s) from $repo"
+
       - name: Record deployed tag for Terraform
         run: |
           aws ssm put-parameter --overwrite --type String \
@@ -108,6 +126,23 @@ jobs:
           - { name: ireland, aws: eu-west-1 }
           - { name: india, aws: ap-south-1 }
           - { name: brazil, aws: sa-east-1 }
+          - { name: canada, aws: ca-central-1 }
+          - { name: france, aws: eu-west-3 }
+          - { name: sweden, aws: eu-north-1 }
+          - { name: japan, aws: ap-northeast-1 }
+          - { name: southkorea, aws: ap-northeast-2 }
+          - { name: singapore, aws: ap-southeast-1 }
+          - { name: switzerland, aws: eu-central-2 }
+          - { name: italy, aws: eu-south-1 }
+          - { name: spain, aws: eu-south-2 }
+          - { name: southafrica, aws: af-south-1 }
+          - { name: hongkong, aws: ap-east-1 }
+          - { name: taiwan, aws: ap-east-2 }
+          - { name: indonesia, aws: ap-southeast-3 }
+          - { name: malaysia, aws: ap-southeast-5 }
+          - { name: thailand, aws: ap-southeast-7 }
+          - { name: newzealand, aws: ap-southeast-6 }
+          - { name: mexico, aws: mx-central-1 }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -152,8 +187,26 @@ jobs:
           aws ecs register-task-definition --cli-input-json file://new-taskdef.json \
             --query taskDefinition.taskDefinitionArn --output text
 
+      # Storage is the only cost while idle, so keep just the image deployed
+      # above and the one before it (for a rollback). Never fails the deploy:
+      # the ECR lifecycle rule (keep 2) cleans up within a day anyway.
+      - name: Delete old images
+        continue-on-error: true
+        run: |
+          repo="$PROJECT-${{ matrix.region.name }}-browser-tester"
+          old=$(aws ecr describe-images --repository-name "$repo" --output json \
+            | jq -r --arg tag "${{ github.sha }}" '
+                .imageDetails | sort_by(.imagePushedAt) | reverse
+                | map(select((.imageTags // []) | index($tag) | not))
+                | .[1:][] | .imageDigest')
+          for digest in $old; do
+            aws ecr batch-delete-image --repository-name "$repo" \
+              --image-ids imageDigest="$digest" --query failures --output text
+          done
+          echo "Deleted $(echo $old | wc -w) old image(s) from $repo"
+
   # Runs only when every region deployed, so the recorded tag exists in all
-  # seven ECR repos.
+  # country's ECR repo.
   browser-tester-record:
     needs: browser-tester
     runs-on: ubuntu-latest

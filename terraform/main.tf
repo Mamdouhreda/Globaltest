@@ -116,6 +116,268 @@ module "brazil" {
   tags                     = var.tags
 }
 
+module "canada" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.canada
+  }
+
+  region_name              = "canada"
+  aws_region               = var.regions.canada
+  vpc_cidr                 = var.vpc_cidrs.canada
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
+module "france" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.france
+  }
+
+  region_name              = "france"
+  aws_region               = var.regions.france
+  vpc_cidr                 = var.vpc_cidrs.france
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
+module "sweden" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.sweden
+  }
+
+  region_name              = "sweden"
+  aws_region               = var.regions.sweden
+  vpc_cidr                 = var.vpc_cidrs.sweden
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
+module "japan" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.japan
+  }
+
+  region_name              = "japan"
+  aws_region               = var.regions.japan
+  vpc_cidr                 = var.vpc_cidrs.japan
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
+module "southkorea" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.southkorea
+  }
+
+  region_name              = "southkorea"
+  aws_region               = var.regions.southkorea
+  vpc_cidr                 = var.vpc_cidrs.southkorea
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
+module "singapore" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.singapore
+  }
+
+  region_name              = "singapore"
+  aws_region               = var.regions.singapore
+  vpc_cidr                 = var.vpc_cidrs.singapore
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
+module "switzerland" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.switzerland
+  }
+
+  region_name              = "switzerland"
+  aws_region               = var.regions.switzerland
+  vpc_cidr                 = var.vpc_cidrs.switzerland
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "italy" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.italy
+  }
+
+  region_name              = "italy"
+  aws_region               = var.regions.italy
+  vpc_cidr                 = var.vpc_cidrs.italy
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "spain" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.spain
+  }
+
+  region_name              = "spain"
+  aws_region               = var.regions.spain
+  vpc_cidr                 = var.vpc_cidrs.spain
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "southafrica" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.southafrica
+  }
+
+  region_name              = "southafrica"
+  aws_region               = var.regions.southafrica
+  vpc_cidr                 = var.vpc_cidrs.southafrica
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "hongkong" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.hongkong
+  }
+
+  region_name              = "hongkong"
+  aws_region               = var.regions.hongkong
+  vpc_cidr                 = var.vpc_cidrs.hongkong
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "taiwan" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.taiwan
+  }
+
+  region_name              = "taiwan"
+  aws_region               = var.regions.taiwan
+  vpc_cidr                 = var.vpc_cidrs.taiwan
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "indonesia" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.indonesia
+  }
+
+  region_name              = "indonesia"
+  aws_region               = var.regions.indonesia
+  vpc_cidr                 = var.vpc_cidrs.indonesia
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "malaysia" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.malaysia
+  }
+
+  region_name              = "malaysia"
+  aws_region               = var.regions.malaysia
+  vpc_cidr                 = var.vpc_cidrs.malaysia
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "thailand" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.thailand
+  }
+
+  region_name              = "thailand"
+  aws_region               = var.regions.thailand
+  vpc_cidr                 = var.vpc_cidrs.thailand
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "newzealand" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.newzealand
+  }
+
+  region_name              = "newzealand"
+  aws_region               = var.regions.newzealand
+  vpc_cidr                 = var.vpc_cidrs.newzealand
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+module "mexico" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.mexico
+  }
+
+  region_name              = "mexico"
+  aws_region               = var.regions.mexico
+  vpc_cidr                 = var.vpc_cidrs.mexico
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
+
 # ---------------------------------------------------------------------------
 # Backend (control plane). Runs as a Lambda function packaged as a container
 # image, behind an API Gateway HTTP API — not ECS/Fargate. An always-on
@@ -147,6 +409,27 @@ resource "aws_ecr_repository" "backend" {
 # policy at function-create time for admin-level callers, but leaving that
 # implicit means it's undeclared in Terraform state — so it's declared here
 # instead.
+# Every deploy pushes a new image tagged with its commit, so without this the
+# old ones pile up and are billed. Two are kept: the newest, and one before it
+# in case a deploy pushes an image but fails before switching to it. ECR runs
+# the rule by itself, within a day of a push.
+resource "aws_ecr_lifecycle_policy" "backend" {
+  provider   = aws.us
+  repository = aws_ecr_repository.backend.name
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Keep the 2 newest images"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 2
+      }
+      action = { type = "expire" }
+    }]
+  })
+}
+
 resource "aws_ecr_repository_policy" "backend" {
   provider   = aws.us
   repository = aws_ecr_repository.backend.name
@@ -219,6 +502,23 @@ data "aws_iam_policy_document" "backend_task_permissions" {
       "arn:aws:ecs:${var.regions.ireland}:*:task-definition/${var.project_name}-ireland-browser-tester:*",
       "arn:aws:ecs:${var.regions.india}:*:task-definition/${var.project_name}-india-browser-tester:*",
       "arn:aws:ecs:${var.regions.brazil}:*:task-definition/${var.project_name}-brazil-browser-tester:*",
+      "arn:aws:ecs:${var.regions.canada}:*:task-definition/${var.project_name}-canada-browser-tester:*",
+      "arn:aws:ecs:${var.regions.france}:*:task-definition/${var.project_name}-france-browser-tester:*",
+      "arn:aws:ecs:${var.regions.sweden}:*:task-definition/${var.project_name}-sweden-browser-tester:*",
+      "arn:aws:ecs:${var.regions.japan}:*:task-definition/${var.project_name}-japan-browser-tester:*",
+      "arn:aws:ecs:${var.regions.southkorea}:*:task-definition/${var.project_name}-southkorea-browser-tester:*",
+      "arn:aws:ecs:${var.regions.singapore}:*:task-definition/${var.project_name}-singapore-browser-tester:*",
+      "arn:aws:ecs:${var.regions.switzerland}:*:task-definition/${var.project_name}-switzerland-browser-tester:*",
+      "arn:aws:ecs:${var.regions.italy}:*:task-definition/${var.project_name}-italy-browser-tester:*",
+      "arn:aws:ecs:${var.regions.spain}:*:task-definition/${var.project_name}-spain-browser-tester:*",
+      "arn:aws:ecs:${var.regions.southafrica}:*:task-definition/${var.project_name}-southafrica-browser-tester:*",
+      "arn:aws:ecs:${var.regions.hongkong}:*:task-definition/${var.project_name}-hongkong-browser-tester:*",
+      "arn:aws:ecs:${var.regions.taiwan}:*:task-definition/${var.project_name}-taiwan-browser-tester:*",
+      "arn:aws:ecs:${var.regions.indonesia}:*:task-definition/${var.project_name}-indonesia-browser-tester:*",
+      "arn:aws:ecs:${var.regions.malaysia}:*:task-definition/${var.project_name}-malaysia-browser-tester:*",
+      "arn:aws:ecs:${var.regions.thailand}:*:task-definition/${var.project_name}-thailand-browser-tester:*",
+      "arn:aws:ecs:${var.regions.newzealand}:*:task-definition/${var.project_name}-newzealand-browser-tester:*",
+      "arn:aws:ecs:${var.regions.mexico}:*:task-definition/${var.project_name}-mexico-browser-tester:*",
     ]
   }
 
@@ -281,7 +581,41 @@ data "aws_iam_policy_document" "backend_task_permissions" {
       module.india.task_execution_role_arn,
       module.india.task_role_arn,
       module.brazil.task_execution_role_arn,
+      module.canada.task_execution_role_arn,
+      module.france.task_execution_role_arn,
+      module.sweden.task_execution_role_arn,
+      module.japan.task_execution_role_arn,
+      module.southkorea.task_execution_role_arn,
+      module.singapore.task_execution_role_arn,
+      module.switzerland.task_execution_role_arn,
+      module.italy.task_execution_role_arn,
+      module.spain.task_execution_role_arn,
+      module.southafrica.task_execution_role_arn,
+      module.hongkong.task_execution_role_arn,
+      module.taiwan.task_execution_role_arn,
+      module.indonesia.task_execution_role_arn,
+      module.malaysia.task_execution_role_arn,
+      module.thailand.task_execution_role_arn,
+      module.newzealand.task_execution_role_arn,
+      module.mexico.task_execution_role_arn,
       module.brazil.task_role_arn,
+      module.canada.task_role_arn,
+      module.france.task_role_arn,
+      module.sweden.task_role_arn,
+      module.japan.task_role_arn,
+      module.southkorea.task_role_arn,
+      module.singapore.task_role_arn,
+      module.switzerland.task_role_arn,
+      module.italy.task_role_arn,
+      module.spain.task_role_arn,
+      module.southafrica.task_role_arn,
+      module.hongkong.task_role_arn,
+      module.taiwan.task_role_arn,
+      module.indonesia.task_role_arn,
+      module.malaysia.task_role_arn,
+      module.thailand.task_role_arn,
+      module.newzealand.task_role_arn,
+      module.mexico.task_role_arn,
     ]
   }
 }
@@ -311,47 +645,33 @@ resource "aws_lambda_function" "backend" {
   # cold start.
   environment {
     variables = {
-      FARGATE_UK_AWS_REGION          = var.regions.uk
-      FARGATE_UK_CLUSTER_ARN         = module.uk.cluster_arn
-      FARGATE_UK_SUBNET_IDS          = join(",", module.uk.public_subnet_ids)
-      FARGATE_UK_SECURITY_GROUP_ID   = module.uk.security_group_id
-      FARGATE_UK_TASK_DEFINITION_ARN = module.uk.task_definition_family
-
-      FARGATE_US_AWS_REGION          = var.regions.us
-      FARGATE_US_CLUSTER_ARN         = module.us.cluster_arn
-      FARGATE_US_SUBNET_IDS          = join(",", module.us.public_subnet_ids)
-      FARGATE_US_SECURITY_GROUP_ID   = module.us.security_group_id
-      FARGATE_US_TASK_DEFINITION_ARN = module.us.task_definition_family
-
-      FARGATE_GERMANY_AWS_REGION          = var.regions.germany
-      FARGATE_GERMANY_CLUSTER_ARN         = module.germany.cluster_arn
-      FARGATE_GERMANY_SUBNET_IDS          = join(",", module.germany.public_subnet_ids)
-      FARGATE_GERMANY_SECURITY_GROUP_ID   = module.germany.security_group_id
-      FARGATE_GERMANY_TASK_DEFINITION_ARN = module.germany.task_definition_family
-
-      FARGATE_AUSTRALIA_AWS_REGION          = var.regions.australia
-      FARGATE_AUSTRALIA_CLUSTER_ARN         = module.australia.cluster_arn
-      FARGATE_AUSTRALIA_SUBNET_IDS          = join(",", module.australia.public_subnet_ids)
-      FARGATE_AUSTRALIA_SECURITY_GROUP_ID   = module.australia.security_group_id
-      FARGATE_AUSTRALIA_TASK_DEFINITION_ARN = module.australia.task_definition_family
-
-      FARGATE_IRELAND_AWS_REGION          = var.regions.ireland
-      FARGATE_IRELAND_CLUSTER_ARN         = module.ireland.cluster_arn
-      FARGATE_IRELAND_SUBNET_IDS          = join(",", module.ireland.public_subnet_ids)
-      FARGATE_IRELAND_SECURITY_GROUP_ID   = module.ireland.security_group_id
-      FARGATE_IRELAND_TASK_DEFINITION_ARN = module.ireland.task_definition_family
-
-      FARGATE_INDIA_AWS_REGION          = var.regions.india
-      FARGATE_INDIA_CLUSTER_ARN         = module.india.cluster_arn
-      FARGATE_INDIA_SUBNET_IDS          = join(",", module.india.public_subnet_ids)
-      FARGATE_INDIA_SECURITY_GROUP_ID   = module.india.security_group_id
-      FARGATE_INDIA_TASK_DEFINITION_ARN = module.india.task_definition_family
-
-      FARGATE_BRAZIL_AWS_REGION          = var.regions.brazil
-      FARGATE_BRAZIL_CLUSTER_ARN         = module.brazil.cluster_arn
-      FARGATE_BRAZIL_SUBNET_IDS          = join(",", module.brazil.public_subnet_ids)
-      FARGATE_BRAZIL_SECURITY_GROUP_ID   = module.brazil.security_group_id
-      FARGATE_BRAZIL_TASK_DEFINITION_ARN = module.brazil.task_definition_family
+      # One "aws-region;subnets;security-group" value per country (see
+      # backend/fargate.go). Lambda allows 4 KB of variables in all.
+      FARGATE_UK          = "${var.regions.uk};${join(",", module.uk.public_subnet_ids)};${module.uk.security_group_id}"
+      FARGATE_US          = "${var.regions.us};${join(",", module.us.public_subnet_ids)};${module.us.security_group_id}"
+      FARGATE_GERMANY     = "${var.regions.germany};${join(",", module.germany.public_subnet_ids)};${module.germany.security_group_id}"
+      FARGATE_AUSTRALIA   = "${var.regions.australia};${join(",", module.australia.public_subnet_ids)};${module.australia.security_group_id}"
+      FARGATE_IRELAND     = "${var.regions.ireland};${join(",", module.ireland.public_subnet_ids)};${module.ireland.security_group_id}"
+      FARGATE_INDIA       = "${var.regions.india};${join(",", module.india.public_subnet_ids)};${module.india.security_group_id}"
+      FARGATE_BRAZIL      = "${var.regions.brazil};${join(",", module.brazil.public_subnet_ids)};${module.brazil.security_group_id}"
+      FARGATE_CANADA      = "${var.regions.canada};${join(",", module.canada.public_subnet_ids)};${module.canada.security_group_id}"
+      FARGATE_FRANCE      = "${var.regions.france};${join(",", module.france.public_subnet_ids)};${module.france.security_group_id}"
+      FARGATE_SWEDEN      = "${var.regions.sweden};${join(",", module.sweden.public_subnet_ids)};${module.sweden.security_group_id}"
+      FARGATE_JAPAN       = "${var.regions.japan};${join(",", module.japan.public_subnet_ids)};${module.japan.security_group_id}"
+      FARGATE_SOUTHKOREA  = "${var.regions.southkorea};${join(",", module.southkorea.public_subnet_ids)};${module.southkorea.security_group_id}"
+      FARGATE_SINGAPORE   = "${var.regions.singapore};${join(",", module.singapore.public_subnet_ids)};${module.singapore.security_group_id}"
+      FARGATE_SWITZERLAND = "${var.regions.switzerland};${join(",", module.switzerland.public_subnet_ids)};${module.switzerland.security_group_id}"
+      FARGATE_ITALY       = "${var.regions.italy};${join(",", module.italy.public_subnet_ids)};${module.italy.security_group_id}"
+      FARGATE_SPAIN       = "${var.regions.spain};${join(",", module.spain.public_subnet_ids)};${module.spain.security_group_id}"
+      FARGATE_SOUTHAFRICA = "${var.regions.southafrica};${join(",", module.southafrica.public_subnet_ids)};${module.southafrica.security_group_id}"
+      FARGATE_HONGKONG    = "${var.regions.hongkong};${join(",", module.hongkong.public_subnet_ids)};${module.hongkong.security_group_id}"
+      FARGATE_TAIWAN      = "${var.regions.taiwan};${join(",", module.taiwan.public_subnet_ids)};${module.taiwan.security_group_id}"
+      FARGATE_INDONESIA   = "${var.regions.indonesia};${join(",", module.indonesia.public_subnet_ids)};${module.indonesia.security_group_id}"
+      FARGATE_MALAYSIA    = "${var.regions.malaysia};${join(",", module.malaysia.public_subnet_ids)};${module.malaysia.security_group_id}"
+      FARGATE_THAILAND    = "${var.regions.thailand};${join(",", module.thailand.public_subnet_ids)};${module.thailand.security_group_id}"
+      FARGATE_NEWZEALAND  = "${var.regions.newzealand};${join(",", module.newzealand.public_subnet_ids)};${module.newzealand.security_group_id}"
+      FARGATE_MEXICO      = "${var.regions.mexico};${join(",", module.mexico.public_subnet_ids)};${module.mexico.security_group_id}"
+      FARGATE_NAME_PREFIX = var.project_name
 
       RESULTS_BUCKET        = aws_s3_bucket.results.id
       RESULTS_BUCKET_REGION = var.regions.us
@@ -505,60 +825,6 @@ resource "aws_lambda_permission" "backend_apigw" {
 # domain/CDN caching. Single instance, not per-region, so it lives here
 # alongside the backend control plane rather than in the ecs-region module.
 # ---------------------------------------------------------------------------
-
-resource "aws_s3_bucket" "frontend" {
-  provider      = aws.us
-  bucket        = "${var.project_name}-frontend"
-  force_destroy = true
-
-  tags = var.tags
-}
-
-# Static website hosting mode (not the default private-bucket behavior):
-# serves index.html for "/" and, since this is a single-page app with no
-# server-side routing, also falls back to index.html on 404s so client-side
-# routes don't break on a direct load/refresh.
-resource "aws_s3_bucket_website_configuration" "frontend" {
-  provider = aws.us
-  bucket   = aws_s3_bucket.frontend.id
-
-  index_document {
-    suffix = "index.html"
-  }
-
-  error_document {
-    key = "index.html"
-  }
-}
-
-# Website hosting requires the objects to be publicly readable; this opens
-# that up at the bucket level so the policy below can actually grant it.
-resource "aws_s3_bucket_public_access_block" "frontend" {
-  provider = aws.us
-  bucket   = aws_s3_bucket.frontend.id
-
-  block_public_acls       = false
-  block_public_policy     = false
-  ignore_public_acls      = false
-  restrict_public_buckets = false
-}
-
-resource "aws_s3_bucket_policy" "frontend" {
-  provider   = aws.us
-  bucket     = aws_s3_bucket.frontend.id
-  depends_on = [aws_s3_bucket_public_access_block.frontend]
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Sid       = "PublicReadGetObject"
-      Effect    = "Allow"
-      Principal = "*"
-      Action    = "s3:GetObject"
-      Resource  = "${aws_s3_bucket.frontend.arn}/*"
-    }]
-  })
-}
 
 # ---------------------------------------------------------------------------
 # Daily test counters for backend/ratelimit.go. On-demand so an idle table

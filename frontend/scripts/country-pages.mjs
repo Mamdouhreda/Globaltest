@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://testglobally.com';
-const UPDATED = '2026-11-27';
+const UPDATED = '2026-11-30';
 
 const COUNTRIES = [
   {
@@ -131,6 +131,295 @@ const COUNTRIES = [
       ['Prices in reais', 'Make sure prices show in Brazilian reais, and that local payment options appear where you support them.'],
       ['Consent under Brazilian privacy law', 'Brazil has its own data protection law. Check that your consent and privacy notices appear for Brazilian visitors.'],
       ['Speed from South America', 'Pages served from the US or Europe can be slow in Brazil. See the real load time from São Paulo.'],
+    ],
+  },
+  {
+    slug: 'canada',
+    value: 'canada',
+    name: 'Canada',
+    short: 'Canada',
+    title: 'Canada',
+    city: 'Montreal',
+    pro: true,
+    intro:
+      'See exactly what a visitor in Canada gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Montreal and shows you a screenshot and the load time from Canada.',
+    checks: [
+      ["Prices in Canadian dollars", "Check that visitors in Canada see prices in CAD, with delivery to Canada and not a US-only store."],
+      ["French and English", "Quebec has French language rules. Check which language visitors get and that your language switch is easy to find."],
+      ["Consent and privacy notices", "Canada and Quebec have their own privacy laws. Confirm your consent banner and privacy links appear where you expect."],
+      ["Speed from Canada", "See the real load time from Montreal and whether your CDN serves Canadian visitors well."],
+    ],
+  },
+  {
+    slug: 'france',
+    value: 'france',
+    name: 'France',
+    short: 'France',
+    title: 'France',
+    city: 'Paris',
+    pro: true,
+    intro:
+      'See exactly what a visitor in France gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Paris and shows you a screenshot and the load time from France.',
+    checks: [
+      ["Consent banners", "French rules on cookies are strict. Check that your banner appears, offers a clear way to refuse and does not break the page."],
+      ["French version", "If you redirect by location, confirm visitors in France reach your French site and not the US or UK one."],
+      ["Prices in euros", "Make sure prices show in euros with VAT included, and that delivery to France is offered."],
+      ["Legal notices", "French sites are expected to show legal notices (mentions légales). Check the link is there and easy to find."],
+    ],
+  },
+  {
+    slug: 'sweden',
+    value: 'sweden',
+    name: 'Sweden',
+    short: 'Sweden',
+    title: 'Sweden',
+    city: 'Stockholm',
+    pro: true,
+    intro:
+      'See exactly what a visitor in Sweden gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Stockholm and shows you a screenshot and the load time from Sweden.',
+    checks: [
+      ["Prices in kronor", "Check that visitors in Sweden see prices in Swedish kronor with VAT included, not only euros."],
+      ["Swedish version", "If you redirect by location, confirm visitors reach your Swedish or Nordic site."],
+      ["EU cookie consent", "Sweden follows EU rules on cookies. Confirm your consent banner appears and works."],
+      ["Speed from the Nordics", "See how quickly your site loads from Stockholm and whether your CDN reaches northern Europe."],
+    ],
+  },
+  {
+    slug: 'japan',
+    value: 'japan',
+    name: 'Japan',
+    short: 'Japan',
+    title: 'Japan',
+    city: 'Tokyo',
+    pro: true,
+    intro:
+      'See exactly what a visitor in Japan gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Tokyo and shows you a screenshot and the load time from Japan.',
+    checks: [
+      ["Japanese version", "If you redirect by location, check that visitors in Japan reach your Japanese pages and that the text displays properly."],
+      ["Prices in yen", "Make sure prices show in yen with tax included, and that local payment options appear."],
+      ["Speed from Japan", "Pages served from Europe or the US can be slow in Japan. See the real load time from Tokyo."],
+      ["Blocked or changed content", "Some services block or change content for Japan. See what your visitors there actually get."],
+    ],
+  },
+  {
+    slug: 'south-korea',
+    value: 'southkorea',
+    name: 'South Korea',
+    short: 'South Korea',
+    title: 'South Korea',
+    city: 'Seoul',
+    pro: true,
+    intro:
+      'See exactly what a visitor in South Korea gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Seoul and shows you a screenshot and the load time from South Korea.',
+    checks: [
+      ["Korean version", "Check that visitors in South Korea reach your Korean pages and that the text displays properly."],
+      ["Prices in won", "Make sure prices show in Korean won, and that local payment options appear where you support them."],
+      ["Consent and privacy notices", "South Korea has strict data protection law. Confirm your consent and privacy notices appear."],
+      ["Speed from Korea", "See the real load time from Seoul and whether your CDN serves Korea well."],
+    ],
+  },
+  {
+    slug: 'singapore',
+    value: 'singapore',
+    name: 'Singapore',
+    short: 'Singapore',
+    title: 'Singapore',
+    city: 'Singapore',
+    pro: true,
+    intro:
+      'See exactly what a visitor in Singapore gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Singapore and shows you a screenshot and the load time from Singapore.',
+    checks: [
+      ["Prices in Singapore dollars", "Check that visitors in Singapore see prices in SGD with GST where it applies."],
+      ["The right regional site", "Many sites serve Southeast Asia from one version. Confirm visitors in Singapore land on the right one."],
+      ["Delivery and availability", "Make sure delivery to Singapore is offered and products are not shown as unavailable."],
+      ["Speed from Southeast Asia", "See the real load time from Singapore, a common hub for the region."],
+    ],
+  },
+  {
+    slug: 'switzerland',
+    value: 'switzerland',
+    name: 'Switzerland',
+    short: 'Switzerland',
+    title: 'Switzerland',
+    city: "Zurich",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Switzerland gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Zurich and shows you a screenshot and the load time from Switzerland.",
+    checks: [
+      ["Prices in Swiss francs", "Check that visitors in Switzerland see prices in CHF with Swiss VAT, not euros."],
+      ["The right language", "Switzerland has German, French and Italian speakers. See which version your site picks for a visitor there."],
+      ["Outside the EU", "Switzerland is not in the EU. Confirm delivery, customs and terms are right and that EU-only offers are hidden."],
+      ["Speed from Switzerland", "See the real load time from Zurich and whether your CDN serves central Europe well."],
+    ],
+  },
+  {
+    slug: 'italy',
+    value: 'italy',
+    name: 'Italy',
+    short: 'Italy',
+    title: 'Italy',
+    city: "Milan",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Italy gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Milan and shows you a screenshot and the load time from Italy.",
+    checks: [
+      ["Prices in euros", "Check that visitors in Italy see prices in euros with Italian VAT included."],
+      ["Italian version", "If you redirect by location, confirm visitors in Italy reach your Italian pages."],
+      ["EU cookie consent", "Italy follows EU rules on cookies. Confirm your consent banner appears and works."],
+      ["Speed from southern Europe", "See how quickly your site loads from Milan and whether your CDN reaches southern Europe."],
+    ],
+  },
+  {
+    slug: 'spain',
+    value: 'spain',
+    name: 'Spain',
+    short: 'Spain',
+    title: 'Spain',
+    city: "Aragón",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Spain gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Aragón and shows you a screenshot and the load time from Spain.",
+    checks: [
+      ["Prices in euros", "Check that visitors in Spain see prices in euros with Spanish VAT included."],
+      ["Spanish for Spain", "If you have Spanish pages for Spain and for Latin America, confirm visitors in Spain get the Spain version."],
+      ["EU cookie consent", "Spain follows EU rules on cookies. Confirm your consent banner appears and works."],
+      ["Speed from Spain", "See the real load time from Spain and whether your CDN serves the Iberian Peninsula well."],
+    ],
+  },
+  {
+    slug: 'south-africa',
+    value: 'southafrica',
+    name: 'South Africa',
+    short: 'South Africa',
+    title: 'South Africa',
+    city: "Cape Town",
+    pro: true,
+    intro:
+      "See exactly what a visitor in South Africa gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Cape Town and shows you a screenshot and the load time from South Africa.",
+    checks: [
+      ["Prices in rand", "Check that visitors in South Africa see prices in rand with VAT where it applies."],
+      ["Privacy notices", "South Africa's privacy law, POPIA, expects clear notices. Confirm yours appear."],
+      ["Delivery and availability", "Make sure delivery to South Africa is offered and products are not shown as unavailable."],
+      ["Speed from Africa", "Pages served from Europe or the US can be slow in Africa. See the real load time from Cape Town."],
+    ],
+  },
+  {
+    slug: 'hong-kong',
+    value: 'hongkong',
+    name: 'Hong Kong',
+    short: 'Hong Kong',
+    title: 'Hong Kong',
+    city: "Hong Kong",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Hong Kong gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Hong Kong and shows you a screenshot and the load time from Hong Kong.",
+    checks: [
+      ["Prices in Hong Kong dollars", "Check that visitors in Hong Kong see prices in HKD, not US dollars or yuan."],
+      ["The right regional site", "If you run separate sites for Hong Kong and mainland China, confirm visitors reach the Hong Kong one."],
+      ["Traditional Chinese", "If you have Chinese pages, check that visitors in Hong Kong get Traditional characters and that they display properly."],
+      ["Speed from Hong Kong", "See the real load time from Hong Kong and whether your CDN serves East Asia well."],
+    ],
+  },
+  {
+    slug: 'taiwan',
+    value: 'taiwan',
+    name: 'Taiwan',
+    short: 'Taiwan',
+    title: 'Taiwan',
+    city: "Taipei",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Taiwan gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Taipei and shows you a screenshot and the load time from Taiwan.",
+    checks: [
+      ["Prices in New Taiwan dollars", "Check that visitors in Taiwan see prices in TWD where you support it."],
+      ["Traditional Chinese", "If you have Chinese pages, check that visitors in Taiwan get Traditional characters and that they display properly."],
+      ["The right regional site", "Confirm visitors in Taiwan reach the site meant for them, with the right delivery options."],
+      ["Speed from Taiwan", "See the real load time from Taipei and whether your CDN serves East Asia well."],
+    ],
+  },
+  {
+    slug: 'indonesia',
+    value: 'indonesia',
+    name: 'Indonesia',
+    short: 'Indonesia',
+    title: 'Indonesia',
+    city: "Jakarta",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Indonesia gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Jakarta and shows you a screenshot and the load time from Indonesia.",
+    checks: [
+      ["Prices in rupiah", "Check that visitors in Indonesia see prices in rupiah and that local payment options appear."],
+      ["Indonesian version", "If you redirect by location, confirm visitors reach your Indonesian pages."],
+      ["Blocked content", "Indonesia blocks some sites and services. See whether your site and the services it loads reach visitors there."],
+      ["Speed from Indonesia", "See the real load time from Jakarta and whether your CDN serves Southeast Asia well."],
+    ],
+  },
+  {
+    slug: 'malaysia',
+    value: 'malaysia',
+    name: 'Malaysia',
+    short: 'Malaysia',
+    title: 'Malaysia',
+    city: "Kuala Lumpur",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Malaysia gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Kuala Lumpur and shows you a screenshot and the load time from Malaysia.",
+    checks: [
+      ["Prices in ringgit", "Check that visitors in Malaysia see prices in ringgit with tax where it applies."],
+      ["The right regional site", "Many sites serve Southeast Asia from one version. Confirm visitors in Malaysia land on the right one."],
+      ["Delivery and availability", "Make sure delivery to Malaysia is offered and products are not shown as unavailable."],
+      ["Speed from Malaysia", "See the real load time from Kuala Lumpur and whether your CDN serves Southeast Asia well."],
+    ],
+  },
+  {
+    slug: 'thailand',
+    value: 'thailand',
+    name: 'Thailand',
+    short: 'Thailand',
+    title: 'Thailand',
+    city: "Bangkok",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Thailand gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Bangkok and shows you a screenshot and the load time from Thailand.",
+    checks: [
+      ["Prices in baht", "Check that visitors in Thailand see prices in baht and that local payment options appear."],
+      ["Thai version", "If you have Thai pages, check that visitors reach them and that Thai text displays properly."],
+      ["Consent and privacy notices", "Thailand's data protection law, PDPA, expects consent for some cookies. Confirm your notices appear."],
+      ["Speed from Thailand", "See the real load time from Bangkok and whether your CDN serves Southeast Asia well."],
+    ],
+  },
+  {
+    slug: 'new-zealand',
+    value: 'newzealand',
+    name: 'New Zealand',
+    short: 'New Zealand',
+    title: 'New Zealand',
+    city: "Auckland",
+    pro: true,
+    intro:
+      "See exactly what a visitor in New Zealand gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Auckland and shows you a screenshot and the load time from New Zealand.",
+    checks: [
+      ["Prices in NZ dollars", "Check that visitors in New Zealand see prices in NZD with GST included."],
+      ["Not the Australian store", "Many sites send New Zealand to their Australian site. Confirm visitors reach the version meant for them."],
+      ["Delivery and availability", "Make sure delivery to New Zealand is offered and products are not shown as unavailable."],
+      ["Speed from New Zealand", "New Zealand is far from most servers. See the real load time from Auckland."],
+    ],
+  },
+  {
+    slug: 'mexico',
+    value: 'mexico',
+    name: 'Mexico',
+    short: 'Mexico',
+    title: 'Mexico',
+    city: "Querétaro",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Mexico gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Querétaro and shows you a screenshot and the load time from Mexico.",
+    checks: [
+      ["Prices in pesos", "Check that visitors in Mexico see prices in Mexican pesos with IVA, not US dollars."],
+      ["Spanish for Mexico", "Confirm visitors in Mexico reach your Mexican or Latin American pages, not the US or Spain version."],
+      ["Delivery and availability", "Make sure delivery to Mexico is offered and products are not shown as unavailable."],
+      ["Speed from Mexico", "See the real load time from Querétaro and whether your CDN serves Mexico or only the US."],
     ],
   },
 ];
@@ -293,7 +582,7 @@ function hubPage() {
   const path = '/countries';
   const title = 'Test Your Website From Different Countries — TestGlobally';
   const description =
-    'Check how your website looks and loads in the US, UK, Germany, India, Australia, Ireland and Brazil, using real Chrome browsers in each country.';
+    'Check how your website looks and loads in the US, UK, Germany, India, Japan, France, Canada and more, using real Chrome browsers in 24 countries.';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
