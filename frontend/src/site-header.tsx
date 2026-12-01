@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/countries', label: 'Countries' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/#faq', label: 'FAQ' },
+  { href: '/contact', label: 'Contact' },
 ];
 
 export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; account?: React.ReactNode }) {
