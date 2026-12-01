@@ -47,7 +47,8 @@ The frontend is hosted on Cloudflare, where the domain is registered. The backen
 2. Push to `main`. `deploy.yml` builds the site and runs `wrangler deploy` (`frontend/wrangler.jsonc`), which attaches `testglobally.com` with HTTPS.
 3. **www:** under DNS, add a proxied `AAAA` record `www` → `100::`. Then under Rules, add a Redirect Rule from the **Redirect from WWW to root** template (301, keep the query string).
 4. **Turnstile:** add `testglobally.com` to the widget's hostnames, or the bot check refuses tests.
-5. **Google:** add the domain in Search Console and submit `https://testglobally.com/sitemap.xml`.
+5. **Contact form** (`/contact` → `frontend/worker/index.js`): Email Routing must be on for the zone, and the inbox must be a verified destination address. Then, in `frontend/`, run `npx wrangler secret put TURNSTILE_SECRET_KEY` (the same widget's secret as the backend) and `npx wrangler secret put CONTACT_TO` (that verified inbox). Until both are set, the form says to email support instead.
+6. **Google:** add the domain in Search Console and submit `https://testglobally.com/sitemap.xml`.
 
 `public/_headers` sets caching and security headers; `public/404.html` is served with a 404 status for unknown addresses.
 

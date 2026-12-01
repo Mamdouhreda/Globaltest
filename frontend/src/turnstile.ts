@@ -6,6 +6,7 @@ const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render
 type Turnstile = {
   render: (container: HTMLElement, options: Record<string, unknown>) => string;
   remove: (widgetId: string) => void;
+  reset: (widgetId: string) => void;
 };
 
 declare global {
@@ -60,4 +61,27 @@ async function issueToken(parent: HTMLElement): Promise<string> {
 // Shows the check inside `parent`, if Cloudflare needs one shown at all.
 export async function getTurnstileToken(parent: HTMLElement): Promise<string | undefined> {
   return SITE_KEY ? issueToken(parent) : undefined;
+}
+
+export const turnstileEnabled = Boolean(SITE_KEY);
+
+export type Widget = { reset: () => void; remove: () => void };
+
+// A check that stays on the page, for forms: it hands over a fresh token each
+// time it's solved, and null when that token expires or the check fails.
+export async function renderWidget(
+  container: HTMLElement,
+  action: string,
+  onToken: (token: string | null) => void,
+): Promise<Widget> {
+  const turnstile = await loadScript();
+  const widgetId = turnstile.render(container, {
+    sitekey: SITE_KEY,
+    action,
+    appearance: 'always',
+    callback: (token: string) => onToken(token),
+    'expired-callback': () => onToken(null),
+    'error-callback': () => onToken(null),
+  });
+  return { reset: () => turnstile.reset(widgetId), remove: () => turnstile.remove(widgetId) };
 }

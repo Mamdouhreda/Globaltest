@@ -42,6 +42,7 @@ export default defineConfig({
         pricing: resolve(__dirname, 'pricing.html'),
         terms: resolve(__dirname, 'terms.html'),
         privacy: resolve(__dirname, 'privacy.html'),
+        contact: resolve(__dirname, 'contact.html'),
         account: resolve(__dirname, 'account.html'),
         countries: resolve(__dirname, 'countries.html'),
         ...countryPages,

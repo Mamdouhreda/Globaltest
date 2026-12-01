@@ -1,20 +1,27 @@
-// Hosts the built site on Cloudflare at testglobally.com. Assets only, no
-// Worker code, so requests are free and unlimited. deploy.yml runs
-// `wrangler deploy` after `vite build`.
+// Hosts the built site on Cloudflare at testglobally.com. deploy.yml runs
+// `wrangler deploy` after `vite build`. Almost everything is static assets,
+// which are free and unlimited; only /api/* runs Worker code (worker/index.js,
+// the contact form), which counts against the free 100,000 requests a day.
 {
   "name": "testglobally",
+  "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     // Unknown addresses get public/404.html with a real 404 status, so
     // Google doesn't index them as pages.
     "not_found_handling": "404-page",
     // /index.html redirects to /, so each page has one address.
     "html_handling": "auto-trailing-slash"
   },
+  // Sends contact-form messages through Email Routing. It can only deliver to
+  // a verified destination address; which one is the CONTACT_TO secret.
+  "send_email": [{ "name": "SUPPORT_EMAIL" }],
+  "observability": { "enabled": true },
   // www.testglobally.com redirects here through a Redirect Rule in the
-  // Cloudflare dashboard (see README.md). Until launch, coming-soon/ is
-  // deployed as this same Worker; the first deploy of this config replaces it.
+  // Cloudflare dashboard (see README.md).
   "workers_dev": false,
   "routes": [{ "pattern": "testglobally.com", "custom_domain": true }]
 }
