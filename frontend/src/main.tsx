@@ -514,7 +514,10 @@ function CountryPicker({
   const proCount = COUNTRIES.filter((region) => !region.soon && !FREE_COUNTRIES.has(region.value)).length;
 
   const available = REGIONS.filter((region) => !region.soon && !bulkLocked(region));
-  const chosen = available.filter((region) => selected.includes(region.value));
+  // What the closed picker shows: every country that will run, including a
+  // free visitor's free test from another country (which "Select all" leaves
+  // out of `available`).
+  const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value) && !locked(region));
   const allSelected = chosen.length === available.length;
 
   const needle = query.trim().toLowerCase();
