@@ -783,23 +783,70 @@ function CountryPicker({
 
 // Every test takes a screenshot; this pill adds a video of the page
 // scrolling, which takes a little longer.
+// The scroll video is part of Pro. A free visitor's press doesn't switch it
+// on (a free test asking for video is refused in every country, leaving no
+// screenshots at all); it opens a short offer instead.
 function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange: (recordVideo: boolean) => void }) {
+  const plan = usePlan();
+  const isPro = plan === 'pro';
+  const [offer, setOffer] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!offer) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!wrapRef.current?.contains(event.target as Node)) setOffer(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOffer(false);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [offer]);
+
   return (
-    <label
-      data-tour="video"
-      title="Also record a video of the whole page scrolling. About 10 s longer."
-      className={`country-chip box-chip cursor-pointer ${recordVideo ? 'is-checked' : ''}`}
-    >
-      <input
-        type="checkbox"
-        checked={recordVideo}
-        onChange={(event) => onChange(event.target.checked)}
-        className="sr-only"
-      />
-      <PlayIcon />
-      Video
-      <span className="hidden text-xs font-normal text-slate-600 sm:inline">+10 s</span>
-    </label>
+    <span ref={wrapRef} className="video-toggle-wrap">
+      <label
+        data-tour="video"
+        title={isPro ? 'Also record a video of the whole page scrolling. About 10 s longer.' : 'Scroll video is part of Pro'}
+        className={`country-chip box-chip cursor-pointer ${isPro && recordVideo ? 'is-checked' : ''}`}
+      >
+        <input
+          type="checkbox"
+          checked={isPro && recordVideo}
+          aria-expanded={isPro ? undefined : offer}
+          onChange={(event) => {
+            if (isPro) {
+              onChange(event.target.checked);
+            } else {
+              setOffer((open) => !open);
+            }
+          }}
+          className="sr-only"
+        />
+        <PlayIcon />
+        Video
+        {isPro ? (
+          <span className="hidden text-xs font-normal text-slate-600 sm:inline">+10 s</span>
+        ) : (
+          <span className="picker-pro">Pro</span>
+        )}
+      </label>
+      {offer && !isPro && (
+        <span role="dialog" aria-label="Scroll video is part of Pro" className="video-offer picker-upsell">
+          <span className="video-offer-text">
+            A video of the whole page scrolling, from every country, is part of Pro. Your screenshots are free.
+          </span>
+          <a href="/pricing" className="picker-upsell-cta">
+            Get Pro, $9/month
+          </a>
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -1336,7 +1383,7 @@ function App() {
     const chosen = REGIONS.filter((region) => selected.includes(region.value)).map((region) => region.value);
     const left = chosen.filter((region) => !runnable(chosen).includes(region));
     setLinkedPro(left);
-    await startTest(target, chosen, recordVideo);
+    await startTest(target, chosen, recordVideo && plan === 'pro');
   }
 
   const resultRegions = REGIONS.filter((region) => region.value in results);
@@ -1725,7 +1772,7 @@ function App() {
                 setUrl(shown.url);
                 setUrlError('');
                 setSelected(regions);
-                startTest(`https://${shown.url}/`, regions, recordVideo);
+                startTest(`https://${shown.url}/`, regions, recordVideo && plan === 'pro');
               }}
               className="retry-button"
             >

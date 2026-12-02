@@ -776,6 +776,38 @@
     background: #d03011;
     transform: translateY(-1px);
   }
+  /* The Pro offer a free visitor gets from the Video button */
+  .video-toggle-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .video-offer {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 40;
+    width: min(300px, calc(100vw - 32px));
+    border: 1px solid rgb(254 78 43 / 0.25);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px -12px rgb(15 23 42 / 0.35);
+    text-align: left;
+    animation: fade-in 150ms ease-out;
+  }
+  .video-offer-text {
+    flex: 1 1 14rem;
+  }
+  /* Phones: along the bottom of the screen, so it never runs off the side */
+  @media (max-width: 639px) {
+    .video-offer {
+      position: fixed;
+      top: auto;
+      right: 16px;
+      bottom: 16px;
+      left: 16px;
+      width: auto;
+    }
+  }
+
   /* "Sign up free" in the top bar: outlined, next to the filled Run a test */
   .site-signup {
     border: 1px solid #fe4e2b;
