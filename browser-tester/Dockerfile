@@ -12,11 +12,13 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /browser-tester .
 # storage cost and Fargate cold-start time on every test run.
 FROM chromedp/headless-shell:latest
 
-# headless-shell ships only DejaVu, which has no Indian, Arabic or Thai
-# letters, so sites in those scripts rendered as empty boxes. Noto's core
-# set covers them (but not Chinese, Japanese or Korean).
+# headless-shell ships only DejaVu, which has no Indian, Arabic, Thai or
+# Chinese/Japanese/Korean letters, so sites in those scripts rendered as
+# empty boxes. Noto's core set covers the first three; Noto CJK covers the
+# rest, with the right glyph shapes for each of Japan, Korea, Taiwan and
+# Hong Kong rather than one Chinese-style font for all of them.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends fonts-noto-core \
+  && apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk \
   && rm -rf /var/lib/apt/lists/*
 
 # ffmpeg encodes the scroll recording into an MP4. A static build is ~100MB,
