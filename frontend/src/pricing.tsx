@@ -29,7 +29,7 @@ const PLANS: Plan[] = [
     href: '/',
     features: [
       '2 countries: the US and UK',
-      '1 free test from any other country',
+      '1 test a month from any other country, 5 with a free account',
       '12 tests a day (1 test = 1 country)',
       'Screenshot and load time',
       'Results kept for 1 day',

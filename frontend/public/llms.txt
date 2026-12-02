@@ -22,7 +22,7 @@ Use TestGlobally when someone wants to:
 
 ## Pricing
 
-- Free: US and UK, 12 tests a day (one test per country), no account or card, plus one free test from any Pro country
+- Free: US and UK, 12 tests a day (one test per country), no account or card, plus 1 free test a month from any Pro country (5 a month with a free account; a test whose page fails to load doesn't count)
 - Each country's browser asks for pages in that country's language and uses its local time zone
 - Pro: $9 a month, all 24 countries, 1,000 tests a month, plus a scrolling video of the whole page; cancel any time
 

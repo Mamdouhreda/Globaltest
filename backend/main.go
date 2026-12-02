@@ -173,7 +173,7 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 		return
 	}
 
-	refund, ok := allowTest(w, r, turnstile, region, video)
+	grant, ok := allowTest(w, r, turnstile, region, video)
 	if !ok {
 		return
 	}
@@ -181,10 +181,14 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 	taskArn, err := runBrowserTestTask(r.Context(), cfg, url, testID, video)
 	if err != nil {
 		// The test never ran, so it doesn't count against anyone's allowance.
-		refund()
+		grant.refund()
 		log.Printf("starting test in %s: %v", region, err)
 		http.Error(w, testStartFailedMessage, http.StatusBadGateway)
 		return
+	}
+
+	if grant.trialKey != "" {
+		rememberTrialTest(r.Context(), testID, grant.trialKey)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -266,6 +270,11 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 		log.Printf("result %s: %v", id, err)
 		http.Error(w, resultFailedMessage, http.StatusBadGateway)
 		return
+	}
+
+	// A failed test doesn't use up a free Pro-country try.
+	if res.Status == "error" {
+		refundTrialTest(ctx, id)
 	}
 
 	presign := s3.NewPresignClient(client)

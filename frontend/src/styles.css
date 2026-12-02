@@ -627,6 +627,16 @@
   .picker-upsell-cta:hover {
     background: #e43d1b;
   }
+  /* "Sign up free" beside "Get Pro": the lighter of the two */
+  .picker-signup-cta {
+    border: 1px solid #fe4e2b;
+    background: #fff;
+    color: #b42a0e;
+    cursor: pointer;
+  }
+  .picker-signup-cta:hover {
+    background: #fff3f0;
+  }
   /* A free visitor's one free test from a Pro country */
   .picker-free-try {
     background: #dcfce7;

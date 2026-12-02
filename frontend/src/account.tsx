@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClerkProvider, Show, SignInButton, UserButton, useAuth } from '@clerk/react';
+import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth } from '@clerk/react';
 
 // Accounts are only needed for Pro: free tests work signed out. Clerk shows
 // the sign-in box (Google, email and the rest are switched on in the Clerk
@@ -37,42 +37,72 @@ export async function authHeaders(): Promise<Record<string, string>> {
 
 // One /me request per page and signed-in user, shared by every component
 // that asks (the header badge and the pricing cards both do).
-let planRequest: { userId: string; plan: Promise<Plan> } | undefined;
+// A free account also gets a few free tests a month from Pro countries.
+type Me = { plan: Plan; proTrialsLeft?: number };
+let planRequest: { userId: string; me: Promise<Me> } | undefined;
 
-async function fetchPlan(): Promise<Plan> {
+async function fetchMe(): Promise<Me> {
   try {
     const response = await fetch(`${API_URL}/me`, { headers: await authHeaders() });
-    return response.ok ? ((await response.json()) as { plan: Plan }).plan : 'free';
+    return response.ok ? ((await response.json()) as Me) : { plan: 'free', proTrialsLeft: 0 };
   } catch {
-    return 'free';
+    return { plan: 'free', proTrialsLeft: 0 };
   }
 }
 
-// The visitor's plan: null while loading, 'free' when signed out.
-export function usePlan(): Plan | null {
+// The signed-in visitor's /me answer: null while loading or signed out.
+function useMe(): { signedIn: boolean | null; me: Me | null } {
   const { isLoaded, isSignedIn, userId } = useAuth();
-  const [plan, setPlan] = React.useState<Plan | null>(null);
+  const [me, setMe] = React.useState<Me | null>(null);
 
   React.useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn || !userId) {
       planRequest = undefined;
-      setPlan('free');
+      setMe(null);
       return;
     }
     if (planRequest?.userId !== userId) {
-      planRequest = { userId, plan: fetchPlan() };
+      planRequest = { userId, me: fetchMe() };
     }
     let cancelled = false;
-    planRequest.plan.then((result) => {
-      if (!cancelled) setPlan(result);
+    planRequest.me.then((result) => {
+      if (!cancelled) setMe(result);
     });
     return () => {
       cancelled = true;
     };
   }, [isLoaded, isSignedIn, userId]);
 
-  return plan;
+  return { signedIn: isLoaded ? Boolean(isSignedIn) : null, me };
+}
+
+// Free tests from Pro countries this month: for a signed-in free user, what
+// /me says is left; undefined when signed out (the page keeps that count
+// itself), null while loading.
+export function useAccountTrials(): { signedIn: boolean | null; left: number | null | undefined } {
+  const { signedIn, me } = useMe();
+  if (signedIn === null) return { signedIn, left: null };
+  if (!signedIn) return { signedIn, left: undefined };
+  return { signedIn, left: me ? (me.proTrialsLeft ?? 0) : null };
+}
+
+// Opens Clerk's sign-up box, for the free account's monthly Pro-country tests.
+export function SignUpFreeButton({ label = 'Sign up free' }: { label?: string }) {
+  return (
+    <SignUpButton mode="modal">
+      <button type="button" className="picker-upsell-cta picker-signup-cta">
+        {label}
+      </button>
+    </SignUpButton>
+  );
+}
+
+// The visitor's plan: null while loading, 'free' when signed out.
+export function usePlan(): Plan | null {
+  const { signedIn, me } = useMe();
+  if (signedIn === false) return 'free';
+  return me ? me.plan : null;
 }
 
 function StarIcon() {

@@ -23,7 +23,7 @@ import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
 import { SiteHeader } from './site-header';
-import { AccountButton, AccountProvider, authHeaders, usePlan } from './account';
+import { AccountButton, AccountProvider, authHeaders, SignUpFreeButton, useAccountTrials, usePlan } from './account';
 import './reach';
 import './styles.css';
 import { getTurnstileToken } from './turnstile';
@@ -121,25 +121,33 @@ const EXAMPLE_COUNTRIES = [COUNTRIES[1], COUNTRIES[6], COUNTRIES[2], COUNTRIES[5
 // freeRegions in backend/billing.go, which is what actually enforces it.
 const FREE_COUNTRIES = new Set(['us', 'uk']);
 
-// A free visitor gets one test, ever, from a Pro country, so a search visitor
-// can see the country they came for. The backend keeps count by address;
-// this only remembers it in the browser so the page stops offering it.
-const PRO_TRIAL_KEY = 'proTrialUsed';
+// Free tests from Pro countries each month: 1 for a signed-out visitor, 5
+// with a free account, so a search visitor can see the country they came
+// for. The backend keeps the real count (by address, or by account); for a
+// signed-out visitor the browser also remembers the month it was used, so
+// the page stops offering it. Keep in step with backend/ratelimit.go.
+const VISITOR_TRIALS = 1;
+const ACCOUNT_TRIALS = 5;
+const PRO_TRIAL_KEY = 'proTrialMonth';
 const isProCountry = (value: string) => value !== '' && !FREE_COUNTRIES.has(value);
-function proTrialUsedHere(): boolean {
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+function visitorTrialUsedThisMonth(): boolean {
   try {
-    return localStorage.getItem(PRO_TRIAL_KEY) === '1';
+    return localStorage.getItem(PRO_TRIAL_KEY) === thisMonth();
   } catch {
     return false;
   }
 }
-function rememberProTrialUsed() {
+function rememberVisitorTrial(used: boolean) {
   try {
-    localStorage.setItem(PRO_TRIAL_KEY, '1');
+    if (used) localStorage.setItem(PRO_TRIAL_KEY, thisMonth());
+    else localStorage.removeItem(PRO_TRIAL_KEY);
   } catch {
-    // Private mode: the backend still refuses a second try.
+    // Private mode: the backend still keeps count.
   }
 }
+// The backend's refusal once the month's free tries are gone.
+const isTrialsGoneMessage = (message: string) => message.includes('free test') && message.includes('part of Pro');
 
 // The countries a first visit starts with: the free ones, so the first test
 // works without an account.
@@ -461,14 +469,14 @@ function CountryPicker({
   onToggle,
   onSetAll,
   errorId,
-  trialOpen,
+  trialsLeft,
 }: {
   selected: string[];
   onToggle: (value: string) => void;
   onSetAll: (values: string[]) => void;
   errorId?: string;
-  // Whether this free visitor still has their one test from a Pro country.
-  trialOpen: boolean;
+  // How many Pro countries this free visitor can still test free this month.
+  trialsLeft: number;
 }) {
   const labelId = useId();
   const panelId = useId();
@@ -485,11 +493,13 @@ function CountryPicker({
   // and, when clicked, an offer to upgrade. "Select all" never picks Pro
   // countries for them.
   const plan = usePlan();
-  const trialPick = selected.find(isProCountry);
+  const { signedIn } = useAccountTrials();
+  const picked = selected.filter(isProCountry);
+  const freePicks = picked.slice(0, trialsLeft);
   const bulkLocked = (region: Region) => plan === 'free' && isProCountry(region.value);
   const locked = (region: Region) =>
-    bulkLocked(region) && !(trialOpen && (trialPick === undefined || trialPick === region.value));
-  const offerTrial = plan === 'free' && trialOpen && trialPick === undefined;
+    bulkLocked(region) && !(freePicks.includes(region.value) || (picked.length < trialsLeft && !selected.includes(region.value)));
+  const offerTrial = plan === 'free' && picked.length < trialsLeft;
   const [upsell, setUpsell] = useState<string>();
   const proCount = COUNTRIES.filter((region) => !region.soon && !FREE_COUNTRIES.has(region.value)).length;
 
@@ -622,7 +632,9 @@ function CountryPicker({
 
           {offerTrial && (
             <p role="note" className="picker-trial-note">
-              Your first test from a Pro country is free. Pick any one.
+              {trialsLeft === 1
+                ? 'Your test from a Pro country this month is free. Pick any one.'
+                : `You have ${trialsLeft} free tests from Pro countries left this month.`}
             </p>
           )}
           <div className="picker-list">
@@ -684,7 +696,7 @@ function CountryPicker({
                           ) : isLocked && !checked ? (
                             <span className="picker-pro">Pro</span>
                           ) : offerTrial && isProCountry(region.value) ? (
-                            <span className="picker-pro picker-free-try">1 free</span>
+                            <span className="picker-pro picker-free-try">Free</span>
                           ) : (
                             <span className="country-chip-mark" aria-hidden>
                               <CheckIcon />
@@ -702,13 +714,16 @@ function CountryPicker({
           {upsell && (
             <div role="status" className="picker-upsell">
               <p>
-                {plan === 'free' && trialOpen && trialPick
-                  ? 'Your free try is one Pro country. '
-                  : plan === 'free' && !trialOpen
-                    ? "You've used your free try. "
-                    : ''}
+                {plan === 'free' && trialsLeft > 0
+                  ? `Your ${trialsLeft === 1 ? 'free test is' : `${trialsLeft} free tests are`} on the countries you picked. `
+                  : plan === 'free' && signedIn === false
+                    ? `You've used this month's free test. Sign up free for ${ACCOUNT_TRIALS} a month, or get Pro: `
+                    : plan === 'free'
+                      ? "You've used this month's free tests. "
+                      : ''}
                 <strong>{upsell}</strong> is part of Pro, with {proCount - 1} more countries, a scrolling video and 1,000 tests a month.
               </p>
+              {plan === 'free' && signedIn === false && <SignUpFreeButton />}
               <a href="/pricing" className="picker-upsell-cta">
                 Get Pro, $9/month
               </a>
@@ -1114,13 +1129,25 @@ function App() {
   // rest anyway, so they're left out here rather than started and shown as
   // failures. Until the plan has loaded, a visitor counts as free.
   const plan = usePlan();
-  const [trialOpen, setTrialOpen] = useState(() => !proTrialUsedHere());
-  // A free visitor runs the free countries, plus the first Pro one while
-  // their free try is unused.
+  const account = useAccountTrials();
+  const [visitorTrialUsed, setVisitorTrialUsed] = useState(visitorTrialUsedThisMonth);
+  // Free tests from Pro countries a signed-in free user has started on this
+  // page since /me counted them.
+  const [accountTrialsSpent, setAccountTrialsSpent] = useState(0);
+  const trialsLeft =
+    plan === 'pro'
+      ? Infinity
+      : account.signedIn
+        ? Math.max(0, (account.left ?? 0) - accountTrialsSpent)
+        : visitorTrialUsed
+          ? 0
+          : VISITOR_TRIALS;
+  // A free visitor runs the free countries, plus as many Pro ones as they
+  // have free tests left this month.
   const runnable = (regions: string[]) => {
     if (plan === 'pro') return regions;
-    const trial = trialOpen ? regions.find(isProCountry) : undefined;
-    return regions.filter((region) => !isProCountry(region) || region === trial);
+    const trials = regions.filter(isProCountry).slice(0, trialsLeft);
+    return regions.filter((region) => !isProCountry(region) || trials.includes(region));
   };
 
   // A link can carry Pro countries, like a country page's "Test from Japan
@@ -1143,8 +1170,8 @@ function App() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan]);
-  const trialValue = runnable(selected).find(isProCountry);
-  const trialCountry = trialValue && COUNTRIES.find((region) => region.value === trialValue)?.label;
+  const labelOf = (value: string) => COUNTRIES.find((region) => region.value === value)?.label ?? value;
+  const trialCountries = plan === 'pro' ? [] : runnable(selected).filter(isProCountry).map(labelOf);
   const linkedProNames = linkedPro.map((value) => COUNTRIES.find((region) => region.value === value)?.label ?? value);
   const freeNames = runnable(selected)
     .map((value) => COUNTRIES.find((region) => region.value === value)?.label ?? value)
@@ -1192,19 +1219,39 @@ function App() {
     setResult(region, { state: 'running', startedAt: Date.now() });
     const isTrial = plan !== 'pro' && isProCountry(region);
     const spendTrial = () => {
-      if (isTrial) {
-        rememberProTrialUsed();
-        setTrialOpen(false);
+      if (account.signedIn) {
+        setAccountTrialsSpent((spent) => spent + 1);
+      } else {
+        rememberVisitorTrial(true);
+        setVisitorTrialUsed(true);
       }
     };
-    try {
-      setResult(region, await runTest(target, region, video, pass, spendTrial));
-    } catch (error) {
-      if (error instanceof TestError && error.message.includes('free test from a Pro country')) {
-        spendTrial();
+    // The backend gives a free try back when the site fails to load.
+    const giveBackTrial = () => {
+      if (account.signedIn) {
+        setAccountTrialsSpent((spent) => Math.max(0, spent - 1));
+      } else {
+        rememberVisitorTrial(false);
+        setVisitorTrialUsed(false);
       }
+    };
+    let started = false;
+    try {
+      const result = await runTest(target, region, video, pass, () => {
+        started = true;
+        if (isTrial) spendTrial();
+      });
+      setResult(region, result);
+      if (isTrial && started && result.state === 'error') {
+        giveBackTrial();
+      }
+    } catch (error) {
       if (!(error instanceof TestError)) {
         console.error(error);
+      }
+      if (isTrial && error instanceof TestError && isTrialsGoneMessage(error.message)) {
+        if (account.signedIn) setAccountTrialsSpent(ACCOUNT_TRIALS);
+        else spendTrial();
       }
       setResult(region, {
         state: 'error',
@@ -1438,7 +1485,7 @@ function App() {
                   onToggle={toggleRegion}
                   onSetAll={setSelected}
                   errorId={selected.length === 0 ? countryErrorId : undefined}
-                  trialOpen={trialOpen}
+                  trialsLeft={trialsLeft}
                 />
                 <VideoToggle recordVideo={recordVideo} onChange={setRecordVideo} />
               </div>
@@ -1461,17 +1508,22 @@ function App() {
               {urlError}
             </p>
           )}
-          {plan === 'free' && trialOpen && trialCountry && linkedPro.length === 0 && !isSubmitting && (
+          {trialCountries.length > 0 && linkedPro.length === 0 && !isSubmitting && (
             <p role="status" className="trial-note">
-              Your test from <strong>{trialCountry}</strong> is free: one free test from a Pro country per visitor.
+              Your test from <strong>{joinNames(trialCountries)}</strong> is free.{' '}
+              {account.signedIn
+                ? `Your account gets ${ACCOUNT_TRIALS} free tests from Pro countries a month.`
+                : `Everyone gets ${VISITOR_TRIALS} free test from a Pro country a month, or ${ACCOUNT_TRIALS} with a free account.`}
             </p>
           )}
           {linkedPro.length > 0 && (
             <div role="status" className="picker-upsell linked-pro">
               <p>
                 <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? 'is' : 'are'} part of Pro ($9/month).
+                {account.signedIn === false && <> Sign up free for {ACCOUNT_TRIALS} tests a month from Pro countries.</>}
                 {freeNames.length > 0 && <> You can test from {joinNames(freeNames)} free right now.</>}
               </p>
+              {account.signedIn === false && <SignUpFreeButton />}
               <a href="/pricing" className="picker-upsell-cta">
                 Get Pro, $9/month
               </a>
@@ -1797,9 +1849,13 @@ function ResultCard({
             <p className="text-xs font-medium text-rose-800">{result.error}</p>
             {/* A Pro-only country: offer the upgrade instead of a retry that would fail again. */}
             {result.error.includes('part of Pro') ? (
-              <a href="/pricing" className="picker-upsell-cta">
-                Get Pro, $9/month
-              </a>
+              <div className="flex flex-wrap justify-center gap-2">
+                {/* Signed out with this month's free test used: a free account gets more. */}
+                {result.error.includes('Sign up free') && <SignUpFreeButton />}
+                <a href="/pricing" className="picker-upsell-cta">
+                  Get Pro, $9/month
+                </a>
+              </div>
             ) : (
               <button type="button" onClick={onRetry} className="retry-button">
                 Retry

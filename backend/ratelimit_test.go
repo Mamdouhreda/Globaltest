@@ -58,20 +58,31 @@ func TestDailyCounters(t *testing.T) {
 func TestProTrialCounter(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
-	cases := []struct{ ip, want string }{
-		{"203.0.113.7", "trial#203.0.113.7/32"},
-		{"2001:db8:1:2:3:4:5:6", "trial#2001:db8:1:2::/64"},
+	cases := []struct {
+		ip, user, want string
+		limit          int
+		says           string
+	}{
+		{"203.0.113.7", "", "trial#203.0.113.7/32#2026-12", 1, "Sign up free for 5 a month"},
+		{"2001:db8:1:2:3:4:5:6", "", "trial#2001:db8:1:2::/64#2026-12", 1, "Sign up free"},
+		{"203.0.113.7", "user_abc", "trial#user#user_abc#2026-12", 5, "5 free tests from Pro countries"},
 	}
 	for _, c := range cases {
-		counter := proTrialCounter(netip.MustParseAddr(c.ip), "japan", now)
-		if counter.key != c.want {
-			t.Errorf("%s: key = %s, want %s", c.ip, counter.key, c.want)
+		counter := proTrialCounter(netip.MustParseAddr(c.ip), c.user, "japan", now)
+		if counter.key != c.want || counter.limit != c.limit {
+			t.Errorf("%s %s: %s limit %d, want %s limit %d", c.ip, c.user, counter.key, counter.limit, c.want, c.limit)
 		}
-		if counter.limit != 1 || counter.status != http.StatusForbidden || !counter.expires.After(now.AddDate(0, 11, 0)) {
-			t.Errorf("%s: %+v", c.ip, counter)
+		if counter.status != http.StatusForbidden {
+			t.Errorf("%s %s: status %d", c.ip, c.user, counter.status)
 		}
-		if !strings.Contains(counter.message, "Japan is part of Pro") {
-			t.Errorf("%s: message %q should name Japan as part of Pro", c.ip, counter.message)
+		// Kept through the whole month: until 1 February for December.
+		if want := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC); !counter.expires.Equal(want) {
+			t.Errorf("%s %s: expires %v, want %v", c.ip, c.user, counter.expires, want)
+		}
+		for _, part := range []string{c.says, "Japan is part of Pro", "free test"} {
+			if !strings.Contains(counter.message, part) {
+				t.Errorf("%s %s: message %q should contain %q", c.ip, c.user, counter.message, part)
+			}
 		}
 	}
 }

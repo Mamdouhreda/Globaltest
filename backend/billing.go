@@ -54,14 +54,25 @@ const (
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
-// proTrialUsedMessage refuses a second free test from a Pro country. It says
-// "part of Pro" so the page offers the upgrade instead of a retry.
-func proTrialUsedMessage(region string) string {
-	name := regionNames[region]
-	if name == "" {
-		name = region
+// These refuse a free Pro-country test once the month's are used. Both say
+// "part of Pro" so the page offers the upgrade instead of a retry, and
+// "free test" so it knows the free tries are gone; the signed-out one also
+// points to the free account's larger allowance.
+func visitorTrialUsedMessage(region string) string {
+	return fmt.Sprintf("You've used this month's free test from a Pro country. Sign up free for %d a month. Testing from %s is part of Pro.",
+		proTrialsSignedIn, regionName(region))
+}
+
+func accountTrialsUsedMessage(region string) string {
+	return fmt.Sprintf("You've used this month's %d free tests from Pro countries. Testing from %s is part of Pro. See testglobally.com/pricing.",
+		proTrialsSignedIn, regionName(region))
+}
+
+func regionName(region string) string {
+	if name := regionNames[region]; name != "" {
+		return name
 	}
-	return fmt.Sprintf("You've used your free test from a Pro country. Testing from %s is part of Pro. See testglobally.com/pricing.", name)
+	return region
 }
 
 var (
@@ -251,11 +262,17 @@ func receiveMe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "couldn't load your plan", http.StatusServiceUnavailable)
 		return
 	}
-	plan := "free"
 	if a.isPro() {
-		plan = "pro"
+		writeJSON(w, map[string]any{"plan": "pro"})
+		return
 	}
-	writeJSON(w, map[string]string{"plan": plan})
+	left, err := proTrialsLeft(r.Context(), userID, time.Now().UTC())
+	if err != nil {
+		// The page can still work out the rest; the test itself is what counts.
+		log.Printf("me: trials: %v", err)
+		left = 0
+	}
+	writeJSON(w, map[string]any{"plan": "free", "proTrialsLeft": left})
 }
 
 // receiveCheckout starts a Stripe Checkout for Pro and returns its URL. Someone

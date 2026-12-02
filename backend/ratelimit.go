@@ -48,9 +48,21 @@ type dailyCounter struct {
 	expires time.Time
 }
 
-// proTrialLifetime is how long an address's free test from a Pro country
-// stays used.
-const proTrialLifetime = 365 * 24 * time.Hour
+// Free tests from Pro countries each calendar month (UTC): one for a
+// signed-out visitor, by address, and more for a free account, which is the
+// reason to sign up before paying.
+const (
+	proTrialsSignedOut = 1
+	proTrialsSignedIn  = 5
+)
+
+// testGrant is what an allowed test took: refund gives it all back, for a
+// test that then fails to start, and trialKey names the free Pro-country
+// counter it used, if any, so a test whose site fails can give that back.
+type testGrant struct {
+	refund   func()
+	trialKey string
+}
 
 // allowTest decides whether a Fargate test may start, and writes the error
 // response if it may not. A test costs money, so anything going wrong here
@@ -59,16 +71,17 @@ const proTrialLifetime = 365 * 24 * time.Hour
 //
 // A signed-in Pro user may test from any region, with video, up to their
 // monthly allowance. Everyone else gets the free regions without video, under
-// the daily per-address limits, plus one test ever from a Pro region per
-// address, so search visitors can see the country they came for.
-func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) (refund func(), ok bool) {
+// the daily per-address limits, plus a few free tests a month from Pro
+// regions (proTrialsSignedOut, or proTrialsSignedIn with a free account), so
+// search visitors can see the country they came for.
+func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) (grant testGrant, ok bool) {
 	ctx := r.Context()
 
 	ip, err := clientIP(r.RemoteAddr)
 	if err != nil {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "couldn't identify the client", http.StatusInternalServerError)
-		return nil, false
+		return testGrant{}, false
 	}
 
 	pro := false
@@ -79,13 +92,13 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	case err != nil:
 		log.Printf("auth: %v", err)
 		http.Error(w, signInExpiredMessage, http.StatusUnauthorized)
-		return nil, false
+		return testGrant{}, false
 	default:
 		a, err = loadAccount(ctx, userID)
 		if err != nil {
 			log.Printf("rate limit: loading account: %v", err)
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-			return nil, false
+			return testGrant{}, false
 		}
 		pro = a.isPro()
 	}
@@ -96,7 +109,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		trial = !freeRegions[region]
 		if video {
 			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
-			return nil, false
+			return testGrant{}, false
 		}
 	}
 
@@ -108,11 +121,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		if err != nil {
 			log.Printf("turnstile: %v", err)
 			http.Error(w, "couldn't run the bot check", http.StatusBadGateway)
-			return nil, false
+			return testGrant{}, false
 		}
 		if !human {
 			http.Error(w, botCheckFailedMessage, http.StatusForbidden)
-			return nil, false
+			return testGrant{}, false
 		}
 	}
 
@@ -120,11 +133,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	if table == "" {
 		// Only local dev runs without the table; on Lambda it's a broken deploy.
 		if os.Getenv("AWS_LAMBDA_RUNTIME_API") == "" {
-			return func() {}, true
+			return testGrant{refund: func() {}}, true
 		}
 		log.Print("rate limit: RATE_LIMIT_TABLE is not set")
 		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return nil, false
+		return testGrant{}, false
 	}
 
 	now := time.Now().UTC()
@@ -141,20 +154,20 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	} else {
 		counters, err = loadDailyCounters(ip, now)
 		if trial {
-			counters = append([]dailyCounter{proTrialCounter(ip, region, now)}, counters...)
+			counters = append([]dailyCounter{proTrialCounter(ip, userID, region, now)}, counters...)
 		}
 	}
 	if err != nil {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return nil, false
+		return testGrant{}, false
 	}
 
 	client, err := dynamoClient(ctx)
 	if err != nil {
 		log.Printf("rate limit: %v", err)
 		http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-		return nil, false
+		return testGrant{}, false
 	}
 
 	// A request turned away by one counter gives back what it took from the
@@ -170,7 +183,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 			log.Printf("rate limit: %s: %v", counter.key, err)
 			refundCounters(client, table, taken)
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
-			return nil, false
+			return testGrant{}, false
 		}
 		if !allowed {
 			refundCounters(client, table, taken)
@@ -185,11 +198,15 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 				w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
 			}
 			http.Error(w, counter.message, status)
-			return nil, false
+			return testGrant{}, false
 		}
 		taken = append(taken, counter)
 	}
-	return func() { refundCounters(client, table, taken) }, true
+	grant = testGrant{refund: func() { refundCounters(client, table, taken) }}
+	if trial {
+		grant.trialKey = counters[0].key
+	}
+	return grant, true
 }
 
 // clientIP parses the address API Gateway saw the connection come from. On
@@ -251,22 +268,119 @@ func dailyCounters(ip netip.Addr, now time.Time, perIP, perRange, global int) []
 	}
 }
 
-// proTrialCounter allows one test from a Pro region per address, ever (well,
-// for a year). It comes first, so a used trial is refused before it touches
-// the daily counters, and it's checked atomically like the rest, so picking
-// several Pro countries at once still starts only one.
-func proTrialCounter(ip netip.Addr, region string, now time.Time) dailyCounter {
+// proTrialCounter counts free tests from Pro regions for the month: by
+// account for a signed-in free user, otherwise by address (a /64 for IPv6).
+// It comes first, so a used-up allowance is refused before it touches the
+// daily counters, and it's checked atomically like the rest, so picking
+// several Pro countries at once never starts more than the allowance.
+func proTrialCounter(ip netip.Addr, userID, region string, now time.Time) dailyCounter {
+	month := now.Format("2006-01")
+	// Kept a month past its own, so it's still there all month long.
+	expires := time.Date(now.Year(), now.Month()+2, 1, 0, 0, 0, 0, time.UTC)
+	if userID != "" {
+		return dailyCounter{
+			key:     "trial#user#" + userID + "#" + month,
+			limit:   proTrialsSignedIn,
+			message: accountTrialsUsedMessage(region),
+			status:  http.StatusForbidden,
+			expires: expires,
+		}
+	}
 	address := netip.PrefixFrom(ip, 32)
 	if ip.Is6() {
 		address = netip.PrefixFrom(ip, 64)
 	}
 	return dailyCounter{
-		key:     "trial#" + address.Masked().String(),
-		limit:   1,
-		message: proTrialUsedMessage(region),
+		key:     "trial#" + address.Masked().String() + "#" + month,
+		limit:   proTrialsSignedOut,
+		message: visitorTrialUsedMessage(region),
 		status:  http.StatusForbidden,
-		expires: now.Add(proTrialLifetime),
+		expires: expires,
 	}
+}
+
+// A test that used a free Pro-country try is remembered under its id for a
+// couple of days, so that if the site fails to load, the try is given back:
+// a free try should end with something to see.
+const trialTestLifetime = 48 * time.Hour
+
+func rememberTrialTest(ctx context.Context, testID, trialKey string) {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	client, err := dynamoClient(ctx)
+	if table == "" || err != nil {
+		return
+	}
+	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:        aws.String(table),
+		Key:              map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
+		UpdateExpression: aws.String("SET trialKey = :key, expiresAt = :expires"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":key":     &types.AttributeValueMemberS{Value: trialKey},
+			":expires": &types.AttributeValueMemberN{Value: strconv.FormatInt(time.Now().Add(trialTestLifetime).Unix(), 10)},
+		},
+	})
+	if err != nil {
+		log.Printf("trial: remembering %s: %v", testID, err)
+	}
+}
+
+// refundTrialTest gives back the free try a failed test used, once: the
+// result is polled many times, and only the first poll's update matches.
+func refundTrialTest(ctx context.Context, testID string) {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	client, err := dynamoClient(ctx)
+	if table == "" || err != nil {
+		return
+	}
+	out, err := client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:           aws.String(table),
+		Key:                 map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
+		UpdateExpression:    aws.String("SET refunded = :yes"),
+		ConditionExpression: aws.String("attribute_exists(trialKey) AND attribute_not_exists(refunded)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":yes": &types.AttributeValueMemberBOOL{Value: true},
+		},
+		ReturnValues: types.ReturnValueAllNew,
+	})
+	if err != nil {
+		var notTrial *types.ConditionalCheckFailedException
+		if !errors.As(err, &notTrial) {
+			log.Printf("trial: refunding %s: %v", testID, err)
+		}
+		return
+	}
+	key, ok := out.Attributes["trialKey"].(*types.AttributeValueMemberS)
+	if !ok {
+		return
+	}
+	refundCounters(client, table, []dailyCounter{{key: key.Value}})
+	log.Printf("trial: gave back %s after test %s failed", key.Value, testID)
+}
+
+// proTrialsLeft is how many free Pro-country tests a signed-in free user has
+// left this month, for the page to offer.
+func proTrialsLeft(ctx context.Context, userID string, now time.Time) (int, error) {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	if table == "" {
+		return proTrialsSignedIn, nil
+	}
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		return 0, err
+	}
+	key := proTrialCounter(netip.Addr{}, userID, "", now).key
+	out, err := client.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(table),
+		Key:       map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: key}},
+	})
+	if err != nil {
+		return 0, err
+	}
+	used := 0
+	if n, ok := out.Item["tests"].(*types.AttributeValueMemberN); ok {
+		used, _ = strconv.Atoi(n.Value)
+	}
+	return max(0, proTrialsSignedIn-used), nil
 }
 
 // takeFromCounter counts one test against the counter, unless it's already at
