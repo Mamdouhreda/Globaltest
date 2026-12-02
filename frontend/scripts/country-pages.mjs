@@ -524,13 +524,13 @@ function countryPage(c) {
   const path = `/test-website-from/${c.slug}`;
   const appLink = `/?countries=${c.value}`;
   const plan = c.pro
-    ? `You can test from ${c.short} free once a month with no sign-up, or 5 times a month with a free account. For more, ${c.short} is part of <a href="/pricing">Pro</a> ($9 a month), along with every other country we run and a scrolling video of the whole page.`
+    ? `Try it free: your first test from ${c.short} each month needs no sign-up, and a free account gives you 5 tests a month from any country. To test from ${c.short} whenever you like, side by side with every other country and with a scrolling video of the whole page, get <a href="/pricing">Pro</a> for $9 a month.`
     : `Testing from ${c.short} is free: no sign-up and no card, up to 12 tests a day.`;
   const faqs = [
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `A few tests are. Everyone gets 1 free test a month from a Pro country like ${c.short} with no sign-up, and a free account gets 5. A test whose page fails to load doesn't count. Beyond that, ${c.title} is included in Pro, which is $9 a month. The US and the UK stay free, up to 12 tests a day.`
+        ? `You can try it free. You get 1 free test a month from ${c.short} or any other country with no sign-up, and 5 a month with a free account. If the page fails to load, the test doesn't count. For unlimited testing from ${c.short} and every other country, Pro is $9 a month. The US and the UK are always free, up to 12 tests a day.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -672,8 +672,8 @@ function hubPage() {
 ${items}
         </ul>
         <p>
-          The US and the UK are free, up to 12 tests a day with no sign-up. The other 22 countries are part of Pro, and
-          you can test from one of them free each month (5 a month with a free account).
+          The US and the UK are free, up to 12 tests a day with no sign-up. You also get 1 free test a month
+          from any of the other 22 countries, or 5 a month with a free account.
           <a href="/pricing">Pro</a> adds every country, including each new one we add, a scrolling video of the
           page and 1,000 tests a month for $9.
         </p>

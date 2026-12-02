@@ -88,7 +88,7 @@ export function useAccountTrials(): { signedIn: boolean | null; left: number | n
 }
 
 // Opens Clerk's sign-up box, for the free account's monthly Pro-country tests.
-export function SignUpFreeButton({ label = 'Sign up free' }: { label?: string }) {
+export function SignUpFreeButton({ label = 'Get 5 free tests a month' }: { label?: string }) {
   return (
     <SignUpButton mode="modal">
       <button type="button" className="picker-upsell-cta picker-signup-cta">

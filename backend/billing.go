@@ -54,25 +54,23 @@ const (
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
-// These refuse a free Pro-country test once the month's are used. Both say
-// "part of Pro" so the page offers the upgrade instead of a retry, and
-// "free test" so it knows the free tries are gone; the signed-out one also
-// points to the free account's larger allowance.
-func visitorTrialUsedMessage(region string) string {
-	return fmt.Sprintf("You've used this month's free test from a Pro country. Sign up free for %d a month. Testing from %s is part of Pro.",
-		proTrialsSignedIn, regionName(region))
+// These refuse a free test from another country once the month's are used.
+// The page keys on their wording: "this month's" and "free test" mean the
+// free tests are gone (offer Pro), and "free account" means a signed-out
+// visitor (offer the sign-up too).
+func visitorTrialUsedMessage(now time.Time) string {
+	return fmt.Sprintf("You've used this month's free test from another country. Create a free account for %d tests a month, or get Pro for every country.",
+		proTrialsSignedIn)
 }
 
-func accountTrialsUsedMessage(region string) string {
-	return fmt.Sprintf("You've used this month's %d free tests from Pro countries. Testing from %s is part of Pro. See testglobally.com/pricing.",
-		proTrialsSignedIn, regionName(region))
+func accountTrialsUsedMessage(now time.Time) string {
+	return fmt.Sprintf("You've used this month's %d free tests from other countries. They come back on %s, or get Pro for every country.",
+		proTrialsSignedIn, trialsResetDate(now))
 }
 
-func regionName(region string) string {
-	if name := regionNames[region]; name != "" {
-		return name
-	}
-	return region
+// trialsResetDate is when the month's free tests come back: "1 January".
+func trialsResetDate(now time.Time) string {
+	return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2 January")
 }
 
 var (

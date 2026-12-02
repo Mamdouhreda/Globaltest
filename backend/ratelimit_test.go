@@ -63,9 +63,9 @@ func TestProTrialCounter(t *testing.T) {
 		limit          int
 		says           string
 	}{
-		{"203.0.113.7", "", "trial#203.0.113.7/32#2026-12", 1, "Sign up free for 5 a month"},
-		{"2001:db8:1:2:3:4:5:6", "", "trial#2001:db8:1:2::/64#2026-12", 1, "Sign up free"},
-		{"203.0.113.7", "user_abc", "trial#user#user_abc#2026-12", 5, "5 free tests from Pro countries"},
+		{"203.0.113.7", "", "trial#203.0.113.7/32#2026-12", 1, "Create a free account for 5 tests a month"},
+		{"2001:db8:1:2:3:4:5:6", "", "trial#2001:db8:1:2::/64#2026-12", 1, "free account"},
+		{"203.0.113.7", "user_abc", "trial#user#user_abc#2026-12", 5, "They come back on 1 January"},
 	}
 	for _, c := range cases {
 		counter := proTrialCounter(netip.MustParseAddr(c.ip), c.user, "japan", now)
@@ -79,7 +79,7 @@ func TestProTrialCounter(t *testing.T) {
 		if want := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC); !counter.expires.Equal(want) {
 			t.Errorf("%s %s: expires %v, want %v", c.ip, c.user, counter.expires, want)
 		}
-		for _, part := range []string{c.says, "Japan is part of Pro", "free test"} {
+		for _, part := range []string{c.says, "this month's", "free test", "get Pro"} {
 			if !strings.Contains(counter.message, part) {
 				t.Errorf("%s %s: message %q should contain %q", c.ip, c.user, counter.message, part)
 			}

@@ -281,7 +281,7 @@ func proTrialCounter(ip netip.Addr, userID, region string, now time.Time) dailyC
 		return dailyCounter{
 			key:     "trial#user#" + userID + "#" + month,
 			limit:   proTrialsSignedIn,
-			message: accountTrialsUsedMessage(region),
+			message: accountTrialsUsedMessage(now),
 			status:  http.StatusForbidden,
 			expires: expires,
 		}
@@ -293,7 +293,7 @@ func proTrialCounter(ip netip.Addr, userID, region string, now time.Time) dailyC
 	return dailyCounter{
 		key:     "trial#" + address.Masked().String() + "#" + month,
 		limit:   proTrialsSignedOut,
-		message: visitorTrialUsedMessage(region),
+		message: visitorTrialUsedMessage(now),
 		status:  http.StatusForbidden,
 		expires: expires,
 	}

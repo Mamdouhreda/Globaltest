@@ -146,8 +146,18 @@ function rememberVisitorTrial(used: boolean) {
     // Private mode: the backend still keeps count.
   }
 }
-// The backend's refusal once the month's free tries are gone.
-const isTrialsGoneMessage = (message: string) => message.includes('free test') && message.includes('part of Pro');
+// The backend's refusal once the month's free tests are used: "You've used
+// this month's free test…" (signed out) or "…this month's 5 free tests…".
+const isTrialsGoneMessage = (message: string) => message.includes("this month's") && message.includes('free test');
+// When the month's free tests come back: "1 January".
+function trialsResetDate(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+}
 
 // The countries a first visit starts with: the free ones, so the first test
 // works without an account.
@@ -633,8 +643,8 @@ function CountryPicker({
           {offerTrial && (
             <p role="note" className="picker-trial-note">
               {trialsLeft === 1
-                ? 'Your test from a Pro country this month is free. Pick any one.'
-                : `You have ${trialsLeft} free tests from Pro countries left this month.`}
+                ? 'You have 1 free test this month from any other country. Pick one marked Free.'
+                : `You have ${trialsLeft} free tests left this month from other countries. Pick any marked Free.`}
             </p>
           )}
           <div className="picker-list">
@@ -714,16 +724,30 @@ function CountryPicker({
           {upsell && (
             <div role="status" className="picker-upsell">
               <p>
-                {plan === 'free' && trialsLeft > 0
-                  ? `Your ${trialsLeft === 1 ? 'free test is' : `${trialsLeft} free tests are`} on the countries you picked. `
-                  : plan === 'free' && signedIn === false
-                    ? `You've used this month's free test. Sign up free for ${ACCOUNT_TRIALS} a month, or get Pro: `
-                    : plan === 'free'
-                      ? "You've used this month's free tests. "
-                      : ''}
-                <strong>{upsell}</strong> is part of Pro, with {proCount - 1} more countries, a scrolling video and 1,000 tests a month.
+                {plan === 'free' && trialsLeft > 0 ? (
+                  <>
+                    Your {trialsLeft === 1 ? 'free test this month is' : `${trialsLeft} free tests this month are`} already
+                    picked. To test from <strong>{upsell}</strong> as well, get Pro: all {proCount + FREE_COUNTRIES.size} countries
+                    at once.
+                  </>
+                ) : plan === 'free' && signedIn === false ? (
+                  <>
+                    You've used this month's free test. Create a free account for {ACCOUNT_TRIALS} tests a month from any
+                    country, or get Pro to test from <strong>{upsell}</strong> any time.
+                  </>
+                ) : plan === 'free' ? (
+                  <>
+                    You've used your {ACCOUNT_TRIALS} free tests this month. They come back on {trialsResetDate()}, or get
+                    Pro to test from <strong>{upsell}</strong> any time.
+                  </>
+                ) : (
+                  <>
+                    <strong>{upsell}</strong> is part of Pro, with {proCount - 1} more countries, a scrolling video and 1,000
+                    tests a month.
+                  </>
+                )}
               </p>
-              {plan === 'free' && signedIn === false && <SignUpFreeButton />}
+              {plan === 'free' && signedIn === false && trialsLeft === 0 && <SignUpFreeButton />}
               <a href="/pricing" className="picker-upsell-cta">
                 Get Pro, $9/month
               </a>
@@ -1510,18 +1534,29 @@ function App() {
           )}
           {trialCountries.length > 0 && linkedPro.length === 0 && !isSubmitting && (
             <p role="status" className="trial-note">
-              Your test from <strong>{joinNames(trialCountries)}</strong> is free.{' '}
+              <strong>{joinNames(trialCountries)}</strong> uses {trialCountries.length === 1 ? 'a free test' : `${trialCountries.length} free tests`}.{' '}
               {account.signedIn
-                ? `Your account gets ${ACCOUNT_TRIALS} free tests from Pro countries a month.`
-                : `Everyone gets ${VISITOR_TRIALS} free test from a Pro country a month, or ${ACCOUNT_TRIALS} with a free account.`}
+                ? `You'll have ${Math.max(0, trialsLeft - trialCountries.length)} of ${ACCOUNT_TRIALS} left this month.`
+                : `That's your free test for this month. No sign-up needed.`}
             </p>
           )}
           {linkedPro.length > 0 && (
             <div role="status" className="picker-upsell linked-pro">
               <p>
-                <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? 'is' : 'are'} part of Pro ($9/month).
-                {account.signedIn === false && <> Sign up free for {ACCOUNT_TRIALS} tests a month from Pro countries.</>}
-                {freeNames.length > 0 && <> You can test from {joinNames(freeNames)} free right now.</>}
+                {plan === 'free' && account.signedIn === false ? (
+                  <>
+                    You've used this month's free test, so <strong>{joinNames(linkedProNames)}</strong>{' '}
+                    {linkedPro.length === 1 ? "isn't" : "aren't"} selected. Create a free account for {ACCOUNT_TRIALS} tests a month
+                    from any country, or get Pro for all of them.
+                  </>
+                ) : (
+                  <>
+                    You've used {plan === 'free' && account.signedIn ? `your ${ACCOUNT_TRIALS} free tests` : 'your free tests'} this
+                    month, so <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? "isn't" : "aren't"} selected.
+                    Get Pro to test from every country.
+                  </>
+                )}
+                {freeNames.length > 0 && <> {joinNames(freeNames).replace(/^the/, 'The')} {freeNames.length === 1 ? 'is' : 'are'} always free and ready to test.</>}
               </p>
               {account.signedIn === false && <SignUpFreeButton />}
               <a href="/pricing" className="picker-upsell-cta">
@@ -1670,7 +1705,11 @@ function App() {
               {exampleLocked.length > 0 ? `Run this test from ${exampleFree}` : 'Run this test'}
             </button>
             {exampleLocked.length > 0 && (
-              <p className="text-xs text-slate-600">{exampleLocked} {exampleLocked.includes(' and ') ? 'are' : 'is'} part of Pro.</p>
+              <p className="text-xs text-slate-600">
+                {trialsLeft > 0
+                  ? `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
+                  : `To see ${exampleLocked}, get Pro.`}
+              </p>
             )}
           </div>
           <ExampleShowcase key={shown.url} example={shown} hold={zoomed !== null} onZoom={(shot, showVideo) => zoom(shown.shots, shot, showVideo, shown.url)} />
@@ -1848,10 +1887,10 @@ function ResultCard({
           <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
             <p className="text-xs font-medium text-rose-800">{result.error}</p>
             {/* A Pro-only country: offer the upgrade instead of a retry that would fail again. */}
-            {result.error.includes('part of Pro') ? (
+            {result.error.includes('part of Pro') || isTrialsGoneMessage(result.error) ? (
               <div className="flex flex-wrap justify-center gap-2">
                 {/* Signed out with this month's free test used: a free account gets more. */}
-                {result.error.includes('Sign up free') && <SignUpFreeButton />}
+                {result.error.includes('free account') && <SignUpFreeButton />}
                 <a href="/pricing" className="picker-upsell-cta">
                   Get Pro, $9/month
                 </a>
