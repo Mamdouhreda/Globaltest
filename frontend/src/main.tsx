@@ -1483,7 +1483,8 @@ function App() {
       : 'Testing…'
     : selected.length === 0
       ? 'Test'
-      : `Test ${selected.length} ${selected.length === 1 ? 'country' : 'countries'}`;
+      : // Free visitors see "free" at the moment they act; Pro members don't need telling.
+        `Test ${selected.length} ${selected.length === 1 ? 'country' : 'countries'}${plan === 'pro' ? '' : ' free'}`;
 
   const shown = EXAMPLES[exampleIndex];
   // A free visitor runs the example from its free countries only, and the
@@ -1515,8 +1516,9 @@ function App() {
           See your website from any location
         </h1>
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
-          Real Chrome browsers open your site in the countries you pick. You get a screenshot and the load time
-          from each one, and a video of the whole page if you want it.
+          Real Chrome browsers open your site in the countries you pick.{' '}
+          <strong className="font-semibold text-slate-900">Screenshots and load times are free, no sign-up.</strong> Pro adds every
+          country at once and a video of the whole page.
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 flex w-full max-w-3xl flex-col items-center gap-3">
