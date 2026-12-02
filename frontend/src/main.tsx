@@ -23,7 +23,7 @@ import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
 import { SiteHeader } from './site-header';
-import { AccountButton, AccountProvider, authHeaders, SignUpFreeButton, useAccountTrials, usePlan } from './account';
+import { AccountButton, AccountProvider, authHeaders, SignUpFreeButton, SignUpLink, useAccountTrials, usePlan } from './account';
 import './reach';
 import './styles.css';
 import { getTurnstileToken } from './turnstile';
@@ -645,6 +645,12 @@ function CountryPicker({
               {trialsLeft === 1
                 ? 'You have 1 free test this month from any other country. Pick one marked Free.'
                 : `You have ${trialsLeft} free tests left this month from other countries. Pick any marked Free.`}
+              {signedIn === false && (
+                <>
+                  {' '}
+                  <SignUpLink>Sign up free</SignUpLink> for {ACCOUNT_TRIALS} a month.
+                </>
+              )}
             </p>
           )}
           <div className="picker-list">
@@ -1537,7 +1543,12 @@ function App() {
               <strong>{joinNames(trialCountries)}</strong> uses {trialCountries.length === 1 ? 'a free test' : `${trialCountries.length} free tests`}.{' '}
               {account.signedIn
                 ? `You'll have ${Math.max(0, trialsLeft - trialCountries.length)} of ${ACCOUNT_TRIALS} left this month.`
-                : `That's your free test for this month. No sign-up needed.`}
+                : (
+                  <>
+                    That's your free test for this month, no sign-up needed. <SignUpLink>Sign up free</SignUpLink> for{' '}
+                    {ACCOUNT_TRIALS} a month.
+                  </>
+                )}
             </p>
           )}
           {linkedPro.length > 0 && (
@@ -1563,6 +1574,22 @@ function App() {
                 Get Pro, $9/month
               </a>
             </div>
+          )}
+          {plan === 'free' && account.signedIn === false && trialCountries.length === 0 && linkedPro.length === 0 && !isSubmitting && (
+            <p className="plan-line">
+              The US and UK are free.{' '}
+              {trialsLeft > 0 ? (
+                <>
+                  You also get 1 free test a month from any other country, or {ACCOUNT_TRIALS} when you{' '}
+                  <SignUpLink>sign up free</SignUpLink>.
+                </>
+              ) : (
+                <>
+                  <SignUpLink>Sign up free</SignUpLink> for {ACCOUNT_TRIALS} tests a month from any other country, or{' '}
+                  <a href="/pricing">get Pro</a> for all of them.
+                </>
+              )}
+            </p>
           )}
           {selected.length === 0 && (
             <p id={countryErrorId} role="alert" className="self-start text-left text-sm font-medium text-rose-700">

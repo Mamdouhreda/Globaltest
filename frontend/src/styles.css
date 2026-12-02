@@ -776,6 +776,43 @@
     background: #d03011;
     transform: translateY(-1px);
   }
+  /* "Sign up free" in the top bar: outlined, next to the filled Run a test */
+  .site-signup {
+    border: 1px solid #fe4e2b;
+    background: #fff;
+    color: #b42a0e;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+  .site-signup:hover {
+    background: #fff3f0;
+  }
+  /* A sign-up link inside a sentence */
+  .signup-link {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #b42a0e;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  /* What a signed-out visitor gets free, under the test form */
+  .plan-line {
+    margin: 0;
+    color: rgb(51 65 85);
+    font-size: 13px;
+  }
+  .plan-line a {
+    color: #b42a0e;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .site-menu-button {
     display: grid;
     place-items: center;

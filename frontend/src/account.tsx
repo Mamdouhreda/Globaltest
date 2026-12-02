@@ -87,6 +87,17 @@ export function useAccountTrials(): { signedIn: boolean | null; left: number | n
   return { signedIn, left: me ? (me.proTrialsLeft ?? 0) : null };
 }
 
+// An inline link that opens Clerk's sign-up box, for use inside a sentence.
+export function SignUpLink({ children }: { children: React.ReactNode }) {
+  return (
+    <SignUpButton mode="modal">
+      <button type="button" className="signup-link">
+        {children}
+      </button>
+    </SignUpButton>
+  );
+}
+
 // Opens Clerk's sign-up box, for the free account's monthly Pro-country tests.
 export function SignUpFreeButton({ label = 'Get 5 free tests a month' }: { label?: string }) {
   return (
@@ -154,12 +165,23 @@ function CardIcon() {
 export function AccountButton() {
   return (
     <>
+      {/* Sign up is the one to see: a free account gets 5 tests a month from
+          any country. Phones show only it; Clerk's sign-up box links to sign in. */}
       <Show when="signed-out">
         <SignInButton mode="modal">
-          <button type="button" className="text-button rounded-full px-3 py-1.5 text-sm font-semibold">
+          <button type="button" className="text-button hidden rounded-full px-3 py-1.5 text-sm font-semibold sm:inline-flex">
             Sign in
           </button>
         </SignInButton>
+        <SignUpButton mode="modal">
+          <button
+            type="button"
+            title="Free account: 5 tests a month from any country"
+            className="site-signup rounded-full px-3.5 py-1.5 text-sm font-semibold"
+          >
+            Sign up free
+          </button>
+        </SignUpButton>
       </Show>
       <Show when="signed-in">
         <span className="inline-flex items-center gap-2">
