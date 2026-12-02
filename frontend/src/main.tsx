@@ -365,6 +365,11 @@ function normalizeUrl(input: string): string | null {
   }
 }
 
+// "Brazil, Germany and India"
+function joinNames(list: string[]): string {
+  return list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}
+
 function formatTime(ms: number): string {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 }
@@ -1064,10 +1069,19 @@ function App() {
   const runnable = (regions: string[]) =>
     plan === 'pro' ? regions : regions.filter((region) => region === '' || FREE_COUNTRIES.has(region));
 
-  // A shared link can carry Pro countries; a free visitor keeps only the free
-  // ones, or the starting ones if none are left.
+  // A link can carry Pro countries, like a country page's "Test from Japan
+  // now". A free visitor keeps only the free ones (or the starting ones if
+  // none are left), and a notice names the Pro ones, so the swap is never
+  // silent.
+  const [linkedPro, setLinkedPro] = useState<string[]>([]);
   useEffect(() => {
-    if (plan !== 'free') return;
+    if (plan !== 'free') {
+      setLinkedPro([]);
+      return;
+    }
+    const pro = LINKED_TEST.countries.filter((value) => !runnable([value]).length);
+    setLinkedPro(pro);
+    if (pro.length === 0) return;
     setSelected((current) => {
       const kept = runnable(current);
       if (kept.length === current.length) return current;
@@ -1075,6 +1089,10 @@ function App() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan]);
+  const linkedProNames = linkedPro.map((value) => COUNTRIES.find((region) => region.value === value)?.label ?? value);
+  const freeNames = runnable(selected)
+    .map((value) => COUNTRIES.find((region) => region.value === value)?.label ?? value)
+    .map((label) => (label.startsWith('United ') ? `the ${label.replace('United States', 'US').replace('United Kingdom', 'UK')}` : label));
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -1282,8 +1300,6 @@ function App() {
   // A free visitor runs the example from its free countries only, and the
   // button says so, instead of starting countries that would be refused.
   const exampleRegions = shown.shots.map((shot) => shot.region.value);
-  const joinNames = (list: string[]) =>
-    list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
   const labelsOf = (values: string[]) =>
     joinNames(shown.shots.filter((shot) => values.includes(shot.region.value)).map((shot) => (shot.region.label.startsWith('United ') ? `the ${shot.region.label}` : shot.region.label)));
   const exampleFree = labelsOf(runnable(exampleRegions));
@@ -1375,6 +1391,17 @@ function App() {
             <p id={urlErrorId} role="alert" className="self-start text-left text-sm font-medium text-rose-700">
               {urlError}
             </p>
+          )}
+          {linkedPro.length > 0 && (
+            <div role="status" className="picker-upsell linked-pro">
+              <p>
+                <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? 'is' : 'are'} part of Pro ($9/month).
+                {freeNames.length > 0 && <> You can test from {joinNames(freeNames)} free right now.</>}
+              </p>
+              <a href="/pricing" className="picker-upsell-cta">
+                Get Pro, $9/month
+              </a>
+            </div>
           )}
           {selected.length === 0 && (
             <p id={countryErrorId} role="alert" className="self-start text-left text-sm font-medium text-rose-700">
