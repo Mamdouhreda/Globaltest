@@ -121,6 +121,26 @@ const EXAMPLE_COUNTRIES = [COUNTRIES[1], COUNTRIES[6], COUNTRIES[2], COUNTRIES[5
 // freeRegions in backend/billing.go, which is what actually enforces it.
 const FREE_COUNTRIES = new Set(['us', 'uk']);
 
+// A free visitor gets one test, ever, from a Pro country, so a search visitor
+// can see the country they came for. The backend keeps count by address;
+// this only remembers it in the browser so the page stops offering it.
+const PRO_TRIAL_KEY = 'proTrialUsed';
+const isProCountry = (value: string) => value !== '' && !FREE_COUNTRIES.has(value);
+function proTrialUsedHere(): boolean {
+  try {
+    return localStorage.getItem(PRO_TRIAL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function rememberProTrialUsed() {
+  try {
+    localStorage.setItem(PRO_TRIAL_KEY, '1');
+  } catch {
+    // Private mode: the backend still refuses a second try.
+  }
+}
+
 // The countries a first visit starts with: the free ones, so the first test
 // works without an account.
 const STARTING_COUNTRIES = ['us', 'uk'];
@@ -324,7 +344,13 @@ function getBotPass(checkArea: HTMLElement): Promise<string | undefined> {
 // video. Regional
 // tests start a Fargate task and are polled; the local test returns its
 // results directly.
-async function runTest(url: string, region: string, video: boolean, turnstile: string | undefined): Promise<RegionResult> {
+async function runTest(
+  url: string,
+  region: string,
+  video: boolean,
+  turnstile: string | undefined,
+  onStarted?: () => void,
+): Promise<RegionResult> {
   const response = await request(`${API_URL}/url`, "Couldn't start a browser here. Try again in a moment.", {
     method: 'POST',
     headers: {
@@ -337,6 +363,7 @@ async function runTest(url: string, region: string, video: boolean, turnstile: s
   const data = (await response.json()) as UrlResponse;
 
   if (data.status === 'started' && data.testId) {
+    onStarted?.();
     const result = await pollResult(data.testId);
     if (result.status === 'ok') {
       return { state: 'ok', responseTimeMs: result.responseTimeMs, screenshot: result.screenshot, video: result.video };
@@ -434,11 +461,14 @@ function CountryPicker({
   onToggle,
   onSetAll,
   errorId,
+  trialOpen,
 }: {
   selected: string[];
   onToggle: (value: string) => void;
   onSetAll: (values: string[]) => void;
   errorId?: string;
+  // Whether this free visitor still has their one test from a Pro country.
+  trialOpen: boolean;
 }) {
   const labelId = useId();
   const panelId = useId();
@@ -450,14 +480,20 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Free visitors see every country but can only pick the free ones; the
-  // rest carry a Pro badge and, when clicked, an offer to upgrade.
+  // Free visitors see every country but can only pick the free ones, plus one
+  // Pro country while their free try is unused; the rest carry a Pro badge
+  // and, when clicked, an offer to upgrade. "Select all" never picks Pro
+  // countries for them.
   const plan = usePlan();
-  const locked = (region: Region) => plan === 'free' && region.value !== '' && !FREE_COUNTRIES.has(region.value);
+  const trialPick = selected.find(isProCountry);
+  const bulkLocked = (region: Region) => plan === 'free' && isProCountry(region.value);
+  const locked = (region: Region) =>
+    bulkLocked(region) && !(trialOpen && (trialPick === undefined || trialPick === region.value));
+  const offerTrial = plan === 'free' && trialOpen && trialPick === undefined;
   const [upsell, setUpsell] = useState<string>();
   const proCount = COUNTRIES.filter((region) => !region.soon && !FREE_COUNTRIES.has(region.value)).length;
 
-  const available = REGIONS.filter((region) => !region.soon && !locked(region));
+  const available = REGIONS.filter((region) => !region.soon && !bulkLocked(region));
   const chosen = available.filter((region) => selected.includes(region.value));
   const allSelected = chosen.length === available.length;
 
@@ -584,6 +620,11 @@ function CountryPicker({
             />
           </div>
 
+          {offerTrial && (
+            <p role="note" className="picker-trial-note">
+              Your first test from a Pro country is free. Pick any one.
+            </p>
+          )}
           <div className="picker-list">
             {matching.length === 0 && <p className="px-3 py-8 text-center text-sm text-slate-600">No country matches “{query.trim()}”.</p>}
             {AREAS.map((area) => {
@@ -594,7 +635,7 @@ function CountryPicker({
               if (regions.length === 0) {
                 return null;
               }
-              const ready = regions.filter((region) => !region.soon && !locked(region)).map((region) => region.value);
+              const ready = regions.filter((region) => !region.soon && !bulkLocked(region)).map((region) => region.value);
               const allReady = ready.every((value) => selected.includes(value));
               return (
                 <div key={area} role="group" aria-label={area} className="picker-area">
@@ -642,6 +683,8 @@ function CountryPicker({
                             <span className="picker-soon">Soon</span>
                           ) : isLocked && !checked ? (
                             <span className="picker-pro">Pro</span>
+                          ) : offerTrial && isProCountry(region.value) ? (
+                            <span className="picker-pro picker-free-try">1 free</span>
                           ) : (
                             <span className="country-chip-mark" aria-hidden>
                               <CheckIcon />
@@ -659,6 +702,11 @@ function CountryPicker({
           {upsell && (
             <div role="status" className="picker-upsell">
               <p>
+                {plan === 'free' && trialOpen && trialPick
+                  ? 'Your free try is one Pro country. '
+                  : plan === 'free' && !trialOpen
+                    ? "You've used your free try. "
+                    : ''}
                 <strong>{upsell}</strong> is part of Pro, with {proCount - 1} more countries, a scrolling video and 1,000 tests a month.
               </p>
               <a href="/pricing" className="picker-upsell-cta">
@@ -1066,8 +1114,14 @@ function App() {
   // rest anyway, so they're left out here rather than started and shown as
   // failures. Until the plan has loaded, a visitor counts as free.
   const plan = usePlan();
-  const runnable = (regions: string[]) =>
-    plan === 'pro' ? regions : regions.filter((region) => region === '' || FREE_COUNTRIES.has(region));
+  const [trialOpen, setTrialOpen] = useState(() => !proTrialUsedHere());
+  // A free visitor runs the free countries, plus the first Pro one while
+  // their free try is unused.
+  const runnable = (regions: string[]) => {
+    if (plan === 'pro') return regions;
+    const trial = trialOpen ? regions.find(isProCountry) : undefined;
+    return regions.filter((region) => !isProCountry(region) || region === trial);
+  };
 
   // A link can carry Pro countries, like a country page's "Test from Japan
   // now". A free visitor keeps only the free ones (or the starting ones if
@@ -1089,6 +1143,8 @@ function App() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan]);
+  const trialValue = runnable(selected).find(isProCountry);
+  const trialCountry = trialValue && COUNTRIES.find((region) => region.value === trialValue)?.label;
   const linkedProNames = linkedPro.map((value) => COUNTRIES.find((region) => region.value === value)?.label ?? value);
   const freeNames = runnable(selected)
     .map((value) => COUNTRIES.find((region) => region.value === value)?.label ?? value)
@@ -1134,9 +1190,19 @@ function App() {
 
   async function runRegion(region: string, target: string, video: boolean, pass: string | undefined) {
     setResult(region, { state: 'running', startedAt: Date.now() });
+    const isTrial = plan !== 'pro' && isProCountry(region);
+    const spendTrial = () => {
+      if (isTrial) {
+        rememberProTrialUsed();
+        setTrialOpen(false);
+      }
+    };
     try {
-      setResult(region, await runTest(target, region, video, pass));
+      setResult(region, await runTest(target, region, video, pass, spendTrial));
     } catch (error) {
+      if (error instanceof TestError && error.message.includes('free test from a Pro country')) {
+        spendTrial();
+      }
       if (!(error instanceof TestError)) {
         console.error(error);
       }
@@ -1190,11 +1256,10 @@ function App() {
       return;
     }
 
-    await startTest(
-      target,
-      REGIONS.filter((region) => selected.includes(region.value)).map((region) => region.value),
-      recordVideo,
-    );
+    const chosen = REGIONS.filter((region) => selected.includes(region.value)).map((region) => region.value);
+    const left = chosen.filter((region) => !runnable(chosen).includes(region));
+    setLinkedPro(left);
+    await startTest(target, chosen, recordVideo);
   }
 
   const resultRegions = REGIONS.filter((region) => region.value in results);
@@ -1302,8 +1367,11 @@ function App() {
   const exampleRegions = shown.shots.map((shot) => shot.region.value);
   const labelsOf = (values: string[]) =>
     joinNames(shown.shots.filter((shot) => values.includes(shot.region.value)).map((shot) => (shot.region.label.startsWith('United ') ? `the ${shot.region.label}` : shot.region.label)));
-  const exampleFree = labelsOf(runnable(exampleRegions));
-  const exampleLocked = labelsOf(exampleRegions.filter((region) => !runnable(exampleRegions).includes(region)));
+  // The example never spends the free test from a Pro country: that's worth
+  // more on the visitor's own site.
+  const exampleRuns = plan === 'pro' ? exampleRegions : exampleRegions.filter((region) => !isProCountry(region));
+  const exampleFree = labelsOf(exampleRuns);
+  const exampleLocked = labelsOf(exampleRegions.filter((region) => !exampleRuns.includes(region)));
 
   return (
     <main className="relative px-4 pb-12 pt-4 text-slate-800">
@@ -1370,6 +1438,7 @@ function App() {
                   onToggle={toggleRegion}
                   onSetAll={setSelected}
                   errorId={selected.length === 0 ? countryErrorId : undefined}
+                  trialOpen={trialOpen}
                 />
                 <VideoToggle recordVideo={recordVideo} onChange={setRecordVideo} />
               </div>
@@ -1390,6 +1459,11 @@ function App() {
           {urlError && (
             <p id={urlErrorId} role="alert" className="self-start text-left text-sm font-medium text-rose-700">
               {urlError}
+            </p>
+          )}
+          {plan === 'free' && trialOpen && trialCountry && linkedPro.length === 0 && !isSubmitting && (
+            <p role="status" className="trial-note">
+              Your test from <strong>{trialCountry}</strong> is free: one free test from a Pro country per visitor.
             </p>
           )}
           {linkedPro.length > 0 && (
@@ -1533,7 +1607,7 @@ function App() {
                 if (isSubmitting) {
                   return;
                 }
-                const regions = runnable(exampleRegions);
+                const regions = exampleRuns;
                 setUrl(shown.url);
                 setUrlError('');
                 setSelected(regions);

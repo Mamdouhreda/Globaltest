@@ -18,6 +18,7 @@ import (
 // since they only exist once `terraform apply` has created the
 // infrastructure — see terraform/outputs.tf for where these values come from.
 type regionConfig struct {
+	country           string // the testing region's own name, like "japan"
 	awsRegion         string
 	clusterARN        string // the cluster's name or ARN
 	subnetIDs         []string
@@ -51,6 +52,7 @@ func loadRegionConfigs() map[string]regionConfig {
 		}
 		name := namePrefix + "-" + region
 		configs[region] = regionConfig{
+			country:           region,
 			awsRegion:         parts[0],
 			clusterARN:        name + "-cluster",
 			subnetIDs:         splitCommaList(parts[1]),
@@ -106,6 +108,8 @@ func runBrowserTestTask(ctx context.Context, cfg regionConfig, targetURL, testID
 						{Name: aws.String("RESULTS_BUCKET"), Value: aws.String(os.Getenv("RESULTS_BUCKET"))},
 						{Name: aws.String("RESULTS_BUCKET_REGION"), Value: aws.String(os.Getenv("RESULTS_BUCKET_REGION"))},
 						{Name: aws.String("RECORD_VIDEO"), Value: aws.String(strconv.FormatBool(recordVideo))},
+						// The browser takes this country's language and time zone.
+						{Name: aws.String("COUNTRY"), Value: aws.String(cfg.country)},
 					},
 				},
 			},

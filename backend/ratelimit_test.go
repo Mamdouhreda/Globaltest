@@ -55,6 +55,27 @@ func TestDailyCounters(t *testing.T) {
 	}
 }
 
+func TestProTrialCounter(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+
+	cases := []struct{ ip, want string }{
+		{"203.0.113.7", "trial#203.0.113.7/32"},
+		{"2001:db8:1:2:3:4:5:6", "trial#2001:db8:1:2::/64"},
+	}
+	for _, c := range cases {
+		counter := proTrialCounter(netip.MustParseAddr(c.ip), "japan", now)
+		if counter.key != c.want {
+			t.Errorf("%s: key = %s, want %s", c.ip, counter.key, c.want)
+		}
+		if counter.limit != 1 || counter.status != http.StatusForbidden || !counter.expires.After(now.AddDate(0, 11, 0)) {
+			t.Errorf("%s: %+v", c.ip, counter)
+		}
+		if !strings.Contains(counter.message, "Japan is part of Pro") {
+			t.Errorf("%s: message %q should name Japan as part of Pro", c.ip, counter.message)
+		}
+	}
+}
+
 func TestSecondsUntilTomorrow(t *testing.T) {
 	now := time.Date(2026, 12, 31, 23, 59, 0, 0, time.UTC)
 	if got := secondsUntilTomorrow(now); got != 60 {

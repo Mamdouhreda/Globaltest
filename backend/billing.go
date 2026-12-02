@@ -54,12 +54,14 @@ const (
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
-func proOnlyRegionMessage(region string) string {
+// proTrialUsedMessage refuses a second free test from a Pro country. It says
+// "part of Pro" so the page offers the upgrade instead of a retry.
+func proTrialUsedMessage(region string) string {
 	name := regionNames[region]
 	if name == "" {
 		name = region
 	}
-	return fmt.Sprintf("Testing from %s is part of Pro. See testglobally.com/pricing.", name)
+	return fmt.Sprintf("You've used your free test from a Pro country. Testing from %s is part of Pro. See testglobally.com/pricing.", name)
 }
 
 var (

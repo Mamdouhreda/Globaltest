@@ -11,6 +11,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// Pro regions get past this first check for a free visitor because of the
+// one free test from a Pro country; the trial counter (TestProTrialCounter)
+// is what limits it, and it isn't kept without a table. Video stays Pro only.
 func TestFreeVisitorsGetFreeRegionsWithoutVideo(t *testing.T) {
 	t.Setenv("TURNSTILE_SECRET_KEY", "")
 	t.Setenv("RATE_LIMIT_TABLE", "")
@@ -23,11 +26,10 @@ func TestFreeVisitorsGetFreeRegionsWithoutVideo(t *testing.T) {
 	}{
 		{"us", false, http.StatusOK},
 		{"uk", false, http.StatusOK},
-		{"india", false, http.StatusForbidden},
-		{"germany", false, http.StatusForbidden},
-		{"brazil", false, http.StatusForbidden},
-		{"australia", false, http.StatusForbidden},
+		{"india", false, http.StatusOK},
+		{"japan", false, http.StatusOK},
 		{"us", true, http.StatusForbidden},
+		{"japan", true, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		r := httptest.NewRequest(http.MethodPost, "/url", nil)

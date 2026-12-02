@@ -41,7 +41,16 @@ type dailyCounter struct {
 	key     string
 	limit   int
 	message string
+	// status is the HTTP status for a refusal: 429 unless set.
+	status int
+	// expires overrides when the counter's row is removed, for one that has
+	// to outlive the day.
+	expires time.Time
 }
+
+// proTrialLifetime is how long an address's free test from a Pro country
+// stays used.
+const proTrialLifetime = 365 * 24 * time.Hour
 
 // allowTest decides whether a Fargate test may start, and writes the error
 // response if it may not. A test costs money, so anything going wrong here
@@ -50,7 +59,8 @@ type dailyCounter struct {
 //
 // A signed-in Pro user may test from any region, with video, up to their
 // monthly allowance. Everyone else gets the free regions without video, under
-// the daily per-address limits.
+// the daily per-address limits, plus one test ever from a Pro region per
+// address, so search visitors can see the country they came for.
 func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) (refund func(), ok bool) {
 	ctx := r.Context()
 
@@ -81,11 +91,9 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	}
 
 	// Checked before the bot check so a refused test doesn't use up the pass.
+	trial := false
 	if !pro {
-		if !freeRegions[region] {
-			http.Error(w, proOnlyRegionMessage(region), http.StatusForbidden)
-			return nil, false
-		}
+		trial = !freeRegions[region]
 		if video {
 			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
 			return nil, false
@@ -132,6 +140,9 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		expires = now.AddDate(0, 2, 0)
 	} else {
 		counters, err = loadDailyCounters(ip, now)
+		if trial {
+			counters = append([]dailyCounter{proTrialCounter(ip, region, now)}, counters...)
+		}
 	}
 	if err != nil {
 		log.Printf("rate limit: %v", err)
@@ -150,7 +161,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	// ones before, so a refused test never uses up anyone's allowance.
 	var taken []dailyCounter
 	for _, counter := range counters {
-		allowed, err := takeFromCounter(ctx, client, table, counter, expires)
+		counterExpires := expires
+		if !counter.expires.IsZero() {
+			counterExpires = counter.expires
+		}
+		allowed, err := takeFromCounter(ctx, client, table, counter, counterExpires)
 		if err != nil {
 			log.Printf("rate limit: %s: %v", counter.key, err)
 			refundCounters(client, table, taken)
@@ -162,10 +177,14 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 			if counter.message == globalLimitMessage {
 				log.Printf("rate limit: global daily cap of %d reached", counter.limit)
 			}
-			if !pro {
+			status := http.StatusTooManyRequests
+			if counter.status != 0 {
+				status = counter.status
+			}
+			if !pro && status == http.StatusTooManyRequests {
 				w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
 			}
-			http.Error(w, counter.message, http.StatusTooManyRequests)
+			http.Error(w, counter.message, status)
 			return nil, false
 		}
 		taken = append(taken, counter)
@@ -229,6 +248,24 @@ func dailyCounters(ip netip.Addr, now time.Time, perIP, perRange, global int) []
 		{key: "ip#" + address.Masked().String() + "#" + day, limit: perIP, message: userLimitMessage},
 		{key: "net#" + network.Masked().String() + "#" + day, limit: perRange, message: userLimitMessage},
 		{key: "global#" + day, limit: global, message: globalLimitMessage},
+	}
+}
+
+// proTrialCounter allows one test from a Pro region per address, ever (well,
+// for a year). It comes first, so a used trial is refused before it touches
+// the daily counters, and it's checked atomically like the rest, so picking
+// several Pro countries at once still starts only one.
+func proTrialCounter(ip netip.Addr, region string, now time.Time) dailyCounter {
+	address := netip.PrefixFrom(ip, 32)
+	if ip.Is6() {
+		address = netip.PrefixFrom(ip, 64)
+	}
+	return dailyCounter{
+		key:     "trial#" + address.Masked().String(),
+		limit:   1,
+		message: proTrialUsedMessage(region),
+		status:  http.StatusForbidden,
+		expires: now.Add(proTrialLifetime),
 	}
 }
 

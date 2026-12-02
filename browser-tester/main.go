@@ -137,6 +137,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 	// load time doesn't include the browser starting up.
 	if err := chromedp.Run(taskCtx,
 		chromedp.EmulateViewport(1280, 720, chromedp.EmulateScale(2)),
+		emulateCountry(os.Getenv("COUNTRY")),
 	); err != nil {
 		return captureResult{}, fmt.Errorf("failed to start Chrome: %w", err)
 	}

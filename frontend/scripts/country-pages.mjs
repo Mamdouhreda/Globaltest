@@ -504,17 +504,33 @@ function footer() {
       </footer>`;
 }
 
+// The language each country's browser asks for first. Keep in step with
+// countryLocales in browser-tester/locale.go.
+const BROWSER_LOCALES = {
+  us: 'en-US', uk: 'en-GB', germany: 'de-DE', australia: 'en-AU', ireland: 'en-IE', india: 'en-IN',
+  brazil: 'pt-BR', canada: 'en-CA', france: 'fr-FR', sweden: 'sv-SE', japan: 'ja-JP', southkorea: 'ko-KR',
+  singapore: 'en-SG', switzerland: 'de-CH', italy: 'it-IT', spain: 'es-ES', southafrica: 'en-ZA',
+  hongkong: 'zh-HK', taiwan: 'zh-TW', indonesia: 'id-ID', malaysia: 'ms-MY', thailand: 'th-TH',
+  newzealand: 'en-NZ', mexico: 'es-MX',
+};
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+function browserLanguage(value) {
+  const locale = BROWSER_LOCALES[value];
+  if (!locale) throw new Error(`no browser locale for ${value}`);
+  return languageNames.of(locale.split('-')[0]);
+}
+
 function countryPage(c) {
   const path = `/test-website-from/${c.slug}`;
   const appLink = `/?countries=${c.value}`;
   const plan = c.pro
-    ? `Testing from ${c.short} is part of <a href="/pricing">Pro</a> ($9 a month), along with every other country we run and a scrolling video of the whole page.`
+    ? `Your first test from ${c.short} is free, with no sign-up: everyone gets one free test from a Pro country. After that, ${c.short} is part of <a href="/pricing">Pro</a> ($9 a month), along with every other country we run and a scrolling video of the whole page.`
     : `Testing from ${c.short} is free: no sign-up and no card, up to 12 tests a day.`;
   const faqs = [
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `${c.title} is included in Pro, which is $9 a month. The free plan covers the US and the UK.`
+        ? `Your first test is. Everyone gets one free test from a Pro country like ${c.short}, with no sign-up or card. After that, ${c.title} is included in Pro, which is $9 a month. The US and the UK stay free, up to 12 tests a day.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -523,7 +539,7 @@ function countryPage(c) {
     ],
     [
       `Will I see the version of my site in the local language?`,
-      `If your site chooses its language or store by the visitor's location, yes. The browser itself asks for English pages, so a site that follows the browser's language setting instead will show English.`,
+      `Yes. Like a typical visitor's browser there, the browser in ${c.city} asks for pages in ${browserLanguage(c.value)} first and keeps local time, so your site picks its version for ${c.name} whether it goes by the visitor's location or by the browser's language.`,
     ],
     [
       `Is this a VPN?`,
@@ -656,7 +672,8 @@ function hubPage() {
 ${items}
         </ul>
         <p>
-          The US and the UK are free, up to 12 tests a day with no sign-up. The other 22 countries are part of Pro.
+          The US and the UK are free, up to 12 tests a day with no sign-up. The other 22 countries are part of Pro, and
+          your first test from one of them is free.
           <a href="/pricing">Pro</a> adds every country, including each new one we add, a scrolling video of the
           page and 1,000 tests a month for $9.
         </p>

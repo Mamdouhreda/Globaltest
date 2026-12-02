@@ -627,6 +627,32 @@
   .picker-upsell-cta:hover {
     background: #e43d1b;
   }
+  /* A free visitor's one free test from a Pro country */
+  .picker-free-try {
+    background: #dcfce7;
+    color: #14532d;
+  }
+  .picker-trial-note {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgb(15 23 42 / 0.08);
+    background: #f0fdf4;
+    color: #14532d;
+    font-size: 13px;
+  }
+  .trial-note {
+    align-self: stretch;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid rgb(22 163 74 / 0.25);
+    border-radius: 12px;
+    background: #f0fdf4;
+    color: #14532d;
+    font-size: 13px;
+    text-align: left;
+  }
+
   /* The same offer under the form, when a link asked for a Pro country */
   .linked-pro {
     align-self: stretch;
