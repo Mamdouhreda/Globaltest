@@ -1057,6 +1057,25 @@ function App() {
 
   const isSubmitting = checking || Object.values(results).some((result) => result.state === 'running');
 
+  // Free visitors can only run the free countries. The backend refuses the
+  // rest anyway, so they're left out here rather than started and shown as
+  // failures. Until the plan has loaded, a visitor counts as free.
+  const plan = usePlan();
+  const runnable = (regions: string[]) =>
+    plan === 'pro' ? regions : regions.filter((region) => region === '' || FREE_COUNTRIES.has(region));
+
+  // A shared link can carry Pro countries; a free visitor keeps only the free
+  // ones, or the starting ones if none are left.
+  useEffect(() => {
+    if (plan !== 'free') return;
+    setSelected((current) => {
+      const kept = runnable(current);
+      if (kept.length === current.length) return current;
+      return kept.length > 0 ? kept : STARTING_COUNTRIES;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -1117,7 +1136,11 @@ function App() {
     }
   }
 
-  async function startTest(target: string, regions: string[], video: boolean) {
+  async function startTest(target: string, requested: string[], video: boolean) {
+    const regions = runnable(requested);
+    if (regions.length === 0) {
+      return;
+    }
     setResults({});
 
     // Nothing is sent, and no card or timer shows, until the check has passed.
@@ -1256,6 +1279,15 @@ function App() {
       : `Test ${selected.length} ${selected.length === 1 ? 'country' : 'countries'}`;
 
   const shown = EXAMPLES[exampleIndex];
+  // A free visitor runs the example from its free countries only, and the
+  // button says so, instead of starting countries that would be refused.
+  const exampleRegions = shown.shots.map((shot) => shot.region.value);
+  const joinNames = (list: string[]) =>
+    list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  const labelsOf = (values: string[]) =>
+    joinNames(shown.shots.filter((shot) => values.includes(shot.region.value)).map((shot) => (shot.region.label.startsWith('United ') ? `the ${shot.region.label}` : shot.region.label)));
+  const exampleFree = labelsOf(runnable(exampleRegions));
+  const exampleLocked = labelsOf(exampleRegions.filter((region) => !runnable(exampleRegions).includes(region)));
 
   return (
     <main className="relative px-4 pb-12 pt-4 text-slate-800">
@@ -1469,8 +1501,12 @@ function App() {
             </p>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => {
-                const regions = shown.shots.map((shot) => shot.region.value);
+                if (isSubmitting) {
+                  return;
+                }
+                const regions = runnable(exampleRegions);
                 setUrl(shown.url);
                 setUrlError('');
                 setSelected(regions);
@@ -1478,8 +1514,11 @@ function App() {
               }}
               className="retry-button"
             >
-              Run this test
+              {exampleLocked.length > 0 ? `Run this test from ${exampleFree}` : 'Run this test'}
             </button>
+            {exampleLocked.length > 0 && (
+              <p className="text-xs text-slate-600">{exampleLocked} {exampleLocked.includes(' and ') ? 'are' : 'is'} part of Pro.</p>
+            )}
           </div>
           <ExampleShowcase key={shown.url} example={shown} hold={zoomed !== null} onZoom={(shot, showVideo) => zoom(shown.shots, shot, showVideo, shown.url)} />
         </section>
@@ -1498,53 +1537,73 @@ function App() {
   );
 }
 
-// A test reports nothing until it's done, so a running card only says what
-// is known to be true: a browser is starting in the country, which is most of
-// the wait, and then the result is on its way.
-const STARTING_MS = 20_000;
+// A test reports nothing until it's done, so the steps a running card lists
+// are ones every test goes through, in order, timed from real runs: about
+// 20 seconds to start a browser in the country, then the page itself.
 const SLOW_MS = 60_000;
 
-function RunningMeter({ region, startedAt }: { region: Region; startedAt: number }) {
+function runSteps(where: string, place: string, host: string): { at: number; text: string }[] {
+  return [
+    { at: 0, text: `Starting a fresh Chrome browser ${where}` },
+    { at: 7_000, text: `Connecting from a ${place} network` },
+    { at: 16_000, text: `Opening ${host}` },
+    { at: 24_000, text: `Waiting for ${host} to finish loading` },
+    { at: SLOW_MS, text: 'Still loading. Some pages are slow from far away' },
+  ];
+}
+
+// How many finished steps stay on screen above the current one.
+const SHOWN_DONE_STEPS = 2;
+
+function RunningMeter({ region, startedAt, site }: { region: Region; startedAt: number; site: string }) {
   const elapsed = useElapsed(startedAt);
   const percent = Math.round(estimateProgress(elapsed) * 100);
 
   const where = region.value === '' ? 'on your computer' : `in ${region.city ?? region.label}`;
-  let line = `Starting a Chrome browser ${where}…`;
-  if (elapsed > SLOW_MS) {
-    line = 'Still going. Some pages are slow from far away…';
-  } else if (elapsed > STARTING_MS) {
-    line = `Waiting for the screenshot from ${region.city ?? region.label}…`;
-  }
+  const place = region.value === '' ? 'local' : region.label;
+  const steps = runSteps(where, place, hostName(site));
+  const current = steps.filter((step) => elapsed >= step.at).length - 1;
+  const shown = steps.slice(Math.max(0, current - SHOWN_DONE_STEPS), current + 1);
 
   return (
-    <div className="flex size-full flex-col items-center justify-center gap-2.5 px-4 py-3 text-center">
-      <Twinkle />
-      <p key={line} className="waiting-line text-sm font-semibold text-slate-800">
-        {line}
-      </p>
-      <div
-        role="progressbar"
-        aria-label={`Test progress in ${region.label}`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="meter"
-      >
-        <div className="meter-fill" style={{ width: `${percent}%` }} />
+    <div className="flex size-full flex-col justify-center gap-3 px-5 py-3">
+      <ol className="run-steps" aria-live="polite">
+        {shown.map((step) => {
+          const done = step !== steps[current];
+          return (
+            <li key={step.text} className={`run-step ${done ? 'is-done' : 'is-current'}`}>
+              {done ? <StepCheckIcon /> : <Sparkle className="run-step-spark" />}
+              <span className="min-w-0">
+                {step.text}
+                {!done && <span className="run-dots" aria-hidden />}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex items-center gap-3">
+        <div
+          role="progressbar"
+          aria-label={`Test progress in ${region.label}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="meter meter-wide"
+        >
+          <div className="meter-fill" style={{ width: `${percent}%` }} />
+        </div>
+        <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700">{Math.floor(elapsed / 1000)}s</span>
       </div>
-      <p className="text-xs tabular-nums text-slate-600">{Math.floor(elapsed / 1000)}s · usually under a minute</p>
+      <p className="text-xs text-slate-600">Usually takes 30–60s. You can switch tabs; the title shows when it’s done.</p>
     </div>
   );
 }
 
-// A few sparkles twinkling out of step, to show a running test is alive.
-function Twinkle() {
+function StepCheckIcon() {
   return (
-    <span className="twinkle" aria-hidden>
-      <Sparkle className="twinkle-star twinkle-main" />
-      <Sparkle className="twinkle-star twinkle-small" />
-      <Sparkle className="twinkle-star twinkle-tiny" />
-    </span>
+    <svg viewBox="0 0 24 24" className="run-step-icon" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
   );
 }
 
@@ -1602,7 +1661,7 @@ function ResultCard({
         {result.state === 'error' && <span className="status bg-rose-100 text-rose-900">Failed</span>}
       </header>
       <div className="result-body bg-white/50">
-        {result.state === 'running' && <RunningMeter region={region} startedAt={result.startedAt} />}
+        {result.state === 'running' && <RunningMeter region={region} startedAt={result.startedAt} site={site} />}
         {result.state === 'ok' &&
           (screenshot ? (
             <button

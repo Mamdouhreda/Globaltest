@@ -938,40 +938,52 @@
     transition: width 300ms linear;
   }
 
-  /* Sparkles twinkling on a running test's card: a big one with two small
-     ones beside it, each on its own beat */
-  .twinkle {
-    position: relative;
-    display: block;
-    width: 56px;
-    height: 56px;
+  /* A running test's steps: finished ones fade and get a tick, the current
+     one has a spinning spark and dots that count up */
+  .meter-wide {
+    flex: 1;
+    max-width: none;
   }
-  .twinkle-star {
-    position: absolute;
-    animation: twinkle 1.6s ease-in-out infinite;
+  .run-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
-  .twinkle-main {
-    inset: 10px;
-    color: #fe4e2b;
-    filter: drop-shadow(0 0 8px rgb(254 78 43 / 0.45));
+  .run-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    animation: waiting-line 350ms ease-out;
   }
-  .twinkle-small {
-    top: 0;
-    right: 0;
+  .run-step.is-done {
+    color: rgb(71 85 105);
+  }
+  .run-step.is-current {
+    font-weight: 600;
+    color: rgb(30 41 59);
+  }
+  .run-step-icon,
+  .run-step-spark {
     width: 14px;
     height: 14px;
-    color: #ff7d63;
-    animation-duration: 1.2s;
-    animation-delay: -0.4s;
+    flex-shrink: 0;
   }
-  .twinkle-tiny {
-    bottom: 3px;
-    left: 3px;
-    width: 10px;
-    height: 10px;
-    color: #ffb199;
-    animation-duration: 1.4s;
-    animation-delay: -0.9s;
+  .run-step-icon {
+    color: #16a34a;
+  }
+  .run-step-spark {
+    color: #fe4e2b;
+    filter: drop-shadow(0 0 4px rgb(254 78 43 / 0.5));
+    animation: spin 2.4s linear infinite;
+  }
+  .run-dots::after {
+    content: '';
+    display: inline-block;
+    width: 1.2em;
+    text-align: left;
+    animation: run-dots 1.2s steps(1, end) infinite;
   }
 
   /* Each new waiting line rises into place */
@@ -2414,22 +2426,25 @@
   }
 }
 
-@keyframes twinkle {
-  0%,
-  100% {
-    transform: scale(0.6) rotate(0deg);
-    opacity: 0.5;
-  }
-  50% {
-    transform: scale(1) rotate(45deg);
-    opacity: 1;
-  }
-}
-
 /* The glow swells a little and rises, then settles back */
 @keyframes glow-breathe {
   to {
     transform: translateY(-14px) scale(1.05);
+  }
+}
+
+@keyframes run-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
   }
 }
 
@@ -2445,7 +2460,9 @@
   .reach-dot.is-active,
   .picker-panel,
   .fade-in,
-  .twinkle-star,
+  .run-step,
+  .run-step-spark,
+  .run-dots::after,
   .waiting-line,
   .hero-glow-orb,
   .tour-card {
