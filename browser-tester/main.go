@@ -54,8 +54,10 @@ func main() {
 	}
 
 	// Room for the page load, the scroll recording (at most ~14s) and the
-	// MP4 encode.
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	// MP4 encode. Saving the result has its own budget after this one, so a
+	// slow site can't use up the time needed to report it: otherwise nothing
+	// is written and the visitor waits on a test that never finishes.
+	ctx, cancel := context.WithTimeout(context.Background(), captureBudget)
 	defer cancel()
 
 	// Recording a scroll video is opt-in (RECORD_VIDEO=true), since it adds
@@ -63,6 +65,7 @@ func main() {
 	recordVideo := os.Getenv("RECORD_VIDEO") == "true"
 
 	capture, captureErr := captureSite(ctx, targetURL, recordVideo)
+	cancel()
 
 	res := result{URL: targetURL}
 	if captureErr != nil {
@@ -74,7 +77,7 @@ func main() {
 		res.HasVideo = len(capture.mp4) > 0
 	}
 
-	if err := writeResults(ctx, testID, outputDir, res, capture.png, capture.mp4); err != nil {
+	if err := saveResults(testID, outputDir, res, capture.png, capture.mp4); err != nil {
 		log.Fatalf("failed to write results: %v", err)
 	}
 
@@ -349,6 +352,47 @@ func encodeMP4(ctx context.Context, frames []screencastFrame, ended time.Time) (
 	}
 
 	return os.ReadFile(out)
+}
+
+const (
+	// captureBudget is how long loading, screenshotting and recording a site
+	// may take.
+	captureBudget = 75 * time.Second
+	// saveBudget is how long saving the result may take, on top of
+	// captureBudget. A 1.5MB screenshot from a far region to the results
+	// bucket usually takes a few seconds.
+	saveBudget = 15 * time.Second
+	// fallbackBudget is for saving just a small error result when the full
+	// save fails, so the visitor's page still hears back.
+	fallbackBudget = 8 * time.Second
+)
+
+// saveResults writes the result with its screenshot and video. If that
+// fails, it writes an error result on its own, so the visitor is told the
+// test failed (and keeps their free try) rather than left waiting.
+func saveResults(testID, outputDir string, res result, png, mp4 []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), saveBudget)
+	err := writeResults(ctx, testID, outputDir, res, png, mp4)
+	cancel()
+	if err == nil {
+		return nil
+	}
+	log.Printf("saving full result failed, saving error result instead: %v", err)
+
+	fallback := result{
+		Status: "error",
+		URL:    res.URL,
+		Error:  "saving result: context deadline exceeded",
+	}
+	if res.Status == "error" {
+		fallback.Error = res.Error
+	}
+	ctx, cancel = context.WithTimeout(context.Background(), fallbackBudget)
+	defer cancel()
+	if fallbackErr := writeResults(ctx, testID, outputDir, fallback, nil, nil); fallbackErr != nil {
+		return fmt.Errorf("%w; error result too: %v", err, fallbackErr)
+	}
+	return nil
 }
 
 func writeResults(ctx context.Context, testID, outputDir string, res result, png, mp4 []byte) error {
