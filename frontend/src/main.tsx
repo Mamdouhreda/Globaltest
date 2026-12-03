@@ -294,7 +294,7 @@ async function pollResult(testId: string): Promise<ResultResponse> {
 
 // Turns the browser's raw failure (a Chrome net:: error or a timeout) into a
 // sentence that says what went wrong.
-function describeSiteError(error: string | undefined): string {
+function describeSiteError(error: string | undefined, region: string): string {
   if (!error) {
     return "The site couldn't be loaded from here.";
   }
@@ -305,7 +305,12 @@ function describeSiteError(error: string | undefined): string {
     return 'Only public websites can be tested.';
   }
   if (/deadline exceeded|TIMED_OUT/.test(error)) {
-    return 'The site took too long to respond from here.';
+    const country = REGIONS.find((r) => r.value === region)?.label;
+    if (!country || region === '') {
+      return 'The site took too long to respond from here.';
+    }
+    const from = country.startsWith('United ') ? `the ${country}` : country;
+    return `Your site didn't respond from ${from}. Visitors there may not be able to open it.`;
   }
   if (/ERR_CERT|ERR_SSL/.test(error)) {
     return "The site's security certificate was rejected.";
@@ -386,7 +391,7 @@ async function runTest(
     if (result.status === 'ok') {
       return { state: 'ok', responseTimeMs: result.responseTimeMs, screenshot: result.screenshot, video: result.video };
     }
-    return { state: 'error', error: describeSiteError(result.error) };
+    return { state: 'error', error: describeSiteError(result.error, region) };
   }
   return { state: 'ok', responseTimeMs: data.responseTimeMs, screenshot: data.screenshot, video: data.video };
 }
