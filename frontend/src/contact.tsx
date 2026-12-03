@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AccountButton, AccountProvider } from './account';
 import { SiteHeader } from './site-header';
 import { renderWidget, turnstileEnabled, type Widget } from './turnstile';
 import './styles.css';
@@ -32,7 +33,7 @@ function initialTopic(): Topic {
 function Header() {
   return (
     <header className="relative px-4 pb-10 pt-4 text-slate-800">
-      <SiteHeader />
+      <SiteHeader account={<AccountButton />} />
     </header>
   );
 }
@@ -164,7 +165,9 @@ function ContactForm() {
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Header />
+    <AccountProvider>
+      <Header />
+    </AccountProvider>
   </React.StrictMode>,
 );
 

@@ -141,6 +141,21 @@ function ProBadge() {
   );
 }
 
+// "Get Pro $9" at the right end of the top bar, for anyone not on Pro yet.
+// Wide screens only, and not on the pricing page it links to.
+function GetProLink() {
+  // Shown while the plan loads too, so the bar doesn't change once it does;
+  // only a Pro member sees it go.
+  const plan = usePlan();
+  if (plan === 'pro' || window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/pricing') return null;
+  return (
+    <a href="/pricing" className="site-nav-cta hidden items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold lg:inline-flex">
+      Get Pro
+      <span className="rounded-full bg-white px-1.5 text-xs font-extrabold text-[#c2300f]">$9</span>
+    </a>
+  );
+}
+
 // Sends the visitor to Stripe: Checkout to start Pro, or the billing portal
 // to manage it. The backend picks the portal for someone already on Pro.
 export async function goToBilling(kind: 'checkout' | 'portal'): Promise<void> {
@@ -162,29 +177,45 @@ function CardIcon() {
 }
 
 // Sign in when signed out, the account menu when signed in.
+// Until Clerk loads, the signed-out controls are drawn as they will look, so
+// the bar doesn't jump when they turn live. Most visitors are signed out.
 export function AccountButton() {
+  const { isLoaded } = useAuth();
+  const signIn = (
+    <button type="button" className="text-button hidden whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold lg:inline-flex">
+      Sign in
+    </button>
+  );
+  const signUp = (
+    <button
+      type="button"
+      title="Free account: 5 tests a month from any country"
+      className="site-signup rounded-full px-3.5 py-1.5 text-sm font-semibold"
+    >
+      Sign up free
+    </button>
+  );
+  if (!isLoaded) {
+    return (
+      <>
+        {signIn}
+        {signUp}
+        <GetProLink />
+      </>
+    );
+  }
   return (
     <>
       {/* Sign up is the one to see: a free account gets 5 tests a month from
           any country. Phones show only it; Clerk's sign-up box links to sign in. */}
       <Show when="signed-out">
-        <SignInButton mode="modal">
-          <button type="button" className="text-button hidden rounded-full px-3 py-1.5 text-sm font-semibold sm:inline-flex">
-            Sign in
-          </button>
-        </SignInButton>
-        <SignUpButton mode="modal">
-          <button
-            type="button"
-            title="Free account: 5 tests a month from any country"
-            className="site-signup rounded-full px-3.5 py-1.5 text-sm font-semibold"
-          >
-            Sign up free
-          </button>
-        </SignUpButton>
+        <SignInButton mode="modal">{signIn}</SignInButton>
+        <SignUpButton mode="modal">{signUp}</SignUpButton>
+        <GetProLink />
       </Show>
       <Show when="signed-in">
         <span className="inline-flex items-center gap-2">
+          <GetProLink />
           <ProBadge />
           <UserButton>
             <UserButton.MenuItems>

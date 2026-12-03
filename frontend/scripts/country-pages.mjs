@@ -584,7 +584,7 @@ function countryPage(c) {
 
   return `${head({ title, description, path, jsonLd })}
   <body>
-    <div id="root"></div>
+    <div id="root" style="min-height: 98px"></div>
 
     <main class="guide legal">
       <article>
@@ -655,7 +655,7 @@ function hubPage() {
   ).join('\n');
   return `${head({ title, description, path, jsonLd })}
   <body>
-    <div id="root"></div>
+    <div id="root" style="min-height: 98px"></div>
 
     <main class="guide legal">
       <article>

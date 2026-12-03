@@ -2,10 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BR, DE, IN, US } from 'country-flag-icons/react/3x2';
 import { Logo } from './logo';
 
-// The bar at the top of every page. On wide screens the links sit in a row;
-// on phones they fold into a menu behind a button so nothing wraps or
-// squeezes. `account` is the sign-in / account control, on pages that load it.
+// The bar at the top of every page, in three zones: logo on the left, links
+// in the middle, and sign-in, sign-up and Get Pro on the right. A three-column
+// grid keeps the links centred while the account controls load. On phones the links fold into
+// a menu behind a button so nothing wraps or squeezes. `account` is the sign-in / account
+// control, on pages that load it.
 
+const HOME = { href: '/', label: 'Home' };
 const LINKS = [
   { href: '/#how-it-works', label: 'How it works' },
   { href: '/countries', label: 'Countries' },
@@ -37,34 +40,36 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
   }, [open]);
 
   const isCurrent = (href: string) => !href.includes('#') && href === here;
+  // Inner pages lead with a way back home; the home page doesn't need one.
+  const links = here === '/' ? LINKS : [HOME, ...LINKS];
 
   return (
     <div ref={barRef} className="site-header relative z-30 mx-auto max-w-6xl">
-      <div className="flex items-center gap-2">
-        <a href="/" className="flex shrink-0 items-center gap-2.5" aria-label="TestGlobally home">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
+        <a href="/" className="flex shrink-0 items-center gap-2.5 justify-self-start" aria-label="TestGlobally home">
           <Logo flags={flags ?? [<US />, <DE />, <IN />, <BR />]} />
           <span className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</span>
         </a>
 
-        <nav aria-label="Main" className="ml-auto hidden items-center gap-1 text-sm font-semibold md:flex">
-          {LINKS.map((link) => (
+        <nav aria-label="Main" className="hidden items-center gap-1 text-sm font-semibold md:flex">
+          {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="site-nav-link rounded-full px-3 py-1.5"
+              className="site-nav-link whitespace-nowrap rounded-full px-3 py-1.5"
               aria-current={isCurrent(link.href) ? 'page' : undefined}
             >
               {link.label}
             </a>
           ))}
-          {here !== '/' && (
+          {here !== '/' && !account && (
             <a href="/" className="site-nav-cta ml-1 rounded-full px-4 py-1.5">
               Run a test
             </a>
           )}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 md:ml-1">
+        <div className="flex items-center justify-end gap-1 justify-self-end">
           {account}
           <button
             type="button"
@@ -82,7 +87,7 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
       </div>
 
       <nav id="site-menu" aria-label="Main" className={`site-menu md:hidden ${open ? 'is-open' : ''}`} hidden={!open}>
-        {LINKS.map((link) => (
+        {links.map((link) => (
           <a
             key={link.href}
             href={link.href}
