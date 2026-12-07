@@ -45,6 +45,8 @@ type UrlResponse = {
 type ResultResponse = {
   status: 'pending' | 'ok' | 'error';
   responseTimeMs?: number;
+  // The site's firewall showed our browser a block page instead of the site.
+  blocked?: boolean;
   error?: string;
   screenshot?: string;
   // A link to a video of the page scrolling top to bottom.
@@ -53,7 +55,7 @@ type ResultResponse = {
 
 type RegionResult =
   | { state: 'running'; startedAt: number }
-  | { state: 'ok'; responseTimeMs?: number; screenshot?: string; video?: string }
+  | { state: 'ok'; responseTimeMs?: number; screenshot?: string; video?: string; blocked?: boolean }
   | { state: 'error'; error: string };
 
 // Where a country's browsers run, as a dot on the world map. x and y are
@@ -389,7 +391,13 @@ async function runTest(
     onStarted?.();
     const result = await pollResult(data.testId);
     if (result.status === 'ok') {
-      return { state: 'ok', responseTimeMs: result.responseTimeMs, screenshot: result.screenshot, video: result.video };
+      return {
+        state: 'ok',
+        responseTimeMs: result.responseTimeMs,
+        screenshot: result.screenshot,
+        video: result.video,
+        blocked: result.blocked,
+      };
     }
     return { state: 'error', error: describeSiteError(result.error, region) };
   }
@@ -1327,7 +1335,8 @@ function App() {
         if (isTrial) spendTrial();
       });
       setResult(region, result);
-      if (isTrial && started && result.state === 'error') {
+      // The backend also gives it back when the site's firewall blocked the test.
+      if (isTrial && started && (result.state === 'error' || (result.state === 'ok' && result.blocked))) {
         giveBackTrial();
       }
     } catch (error) {
@@ -1396,7 +1405,15 @@ function App() {
 
   const resultRegions = REGIONS.filter((region) => region.value in results);
   const finished = resultRegions.filter((region) => results[region.value].state !== 'running').length;
-  const loaded = resultRegions.filter((region) => results[region.value].state === 'ok').length;
+  const isBlocked = (result: RegionResult) => result.state === 'ok' && Boolean(result.blocked);
+  const loaded = resultRegions.filter((region) => results[region.value].state === 'ok' && !isBlocked(results[region.value])).length;
+  const blockedCount = resultRegions.filter((region) => isBlocked(results[region.value])).length;
+  // The Pro countries this test used a free try on and showed the site in:
+  // the moment to offer more of them.
+  const usedTrials =
+    plan === 'pro'
+      ? []
+      : resultRegions.filter((region) => isProCountry(region.value) && results[region.value].state === 'ok' && !isBlocked(results[region.value]));
 
   // A test takes up to a minute, so visitors often switch tabs while it runs.
   // The tab title counts the countries as they finish, and once all have,
@@ -1436,7 +1453,7 @@ function App() {
   let slowest: { region: Region; ms: number } | undefined;
   for (const region of resultRegions) {
     const result = results[region.value];
-    if (result.state === 'ok' && result.responseTimeMs !== undefined) {
+    if (result.state === 'ok' && !result.blocked && result.responseTimeMs !== undefined) {
       if (!fastest || result.responseTimeMs < fastest.ms) {
         fastest = { region, ms: result.responseTimeMs };
       }
@@ -1451,7 +1468,9 @@ function App() {
   const allFinished = resultRegions.length > 0 && finished === resultRegions.length;
   let summary = `${finished} of ${resultRegions.length} countries finished`;
   if (allFinished) {
-    if (loaded === 0) {
+    if (loaded === 0 && blockedCount > 0) {
+      summary = "The site's firewall blocked our test browser";
+    } else if (loaded === 0) {
       summary = "The site didn't load from any country";
     } else if (resultRegions.length === 1) {
       summary = fastest ? `Loaded from ${fastest.region.label} in ${formatTime(fastest.ms)}` : 'Loaded';
@@ -1459,6 +1478,9 @@ function App() {
       summary = `Loaded in ${loaded} of ${resultRegions.length} countries`;
       if (fastest && slowest && fastest.region !== slowest.region) {
         summary += ` · fastest ${fastest.region.label} ${formatTime(fastest.ms)} · slowest ${slowest.region.label} ${formatTime(slowest.ms)}`;
+      }
+      if (blockedCount > 0) {
+        summary += ` · blocked by the site's firewall in ${blockedCount}`;
       }
     }
   }
@@ -1735,11 +1757,19 @@ function App() {
                 region={region}
                 result={results[region.value]}
                 site={testedUrl}
+                freeTry={plan !== 'pro' && isProCountry(region.value)}
                 onRetry={() => retryRegion(region.value)}
                 onZoom={(shot, showVideo) => zoom(resultShots, shot, showVideo, testedUrl)}
               />
             ))}
           </div>
+          {allFinished && usedTrials.length > 0 && (
+            <AfterTrial
+              countries={usedTrials.map((region) => region.label)}
+              signedIn={account.signedIn === true}
+              trialsLeft={trialsLeft}
+            />
+          )}
         </section>
       )}
 
@@ -1891,10 +1921,45 @@ function Sparkle({ className }: { className: string }) {
   );
 }
 
+// AfterTrial follows a test that used free tries from Pro countries and showed
+// the site: the visitor has just seen what a Pro country is worth, so this is
+// where to offer more of them.
+function AfterTrial({ countries, signedIn, trialsLeft }: { countries: string[]; signedIn: boolean; trialsLeft: number }) {
+  const names = joinNames(countries);
+  const countryTotal = COUNTRIES.filter((region) => !region.soon).length;
+  return (
+    <div role="note" className="after-trial">
+      <p>
+        {signedIn ? (
+          <>
+            That used {countries.length === 1 ? 'a free test' : `${countries.length} free tests`} from <strong>{names}</strong>.{' '}
+            {trialsLeft > 0
+              ? `You have ${trialsLeft} of ${ACCOUNT_TRIALS} left this month.`
+              : `That's all ${ACCOUNT_TRIALS} for this month; they come back on ${trialsResetDate()}.`}{' '}
+            Pro tests from every country, any time.
+          </>
+        ) : (
+          <>
+            That was your free test from <strong>{names}</strong> this month. Create a free account for {ACCOUNT_TRIALS}{' '}
+            tests a month from any country, or get Pro for all {countryTotal} countries, any time.
+          </>
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {!signedIn && <SignUpFreeButton />}
+        <a href="/pricing" className="picker-upsell-cta">
+          Get Pro, $9/month
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function ResultCard({
   region,
   result,
   site,
+  freeTry,
   onRetry,
   onZoom,
 }: {
@@ -1902,10 +1967,14 @@ function ResultCard({
   result: RegionResult;
   // The address tested, for the name of a saved screenshot.
   site: string;
+  // Whether this country took a free Pro-country try, which a blocked test
+  // gives back.
+  freeTry: boolean;
   onRetry: () => void;
   onZoom: (shot: Shot, showVideo: boolean) => void;
 }) {
   const { screenshot, responseTimeMs, video } = result.state === 'ok' ? result : {};
+  const blocked = result.state === 'ok' && Boolean(result.blocked);
   // A result with a video has tabs to swap between it and the screenshot.
   // The screenshot shows first; the video plays once its tab is picked.
   const [showVideo, setShowVideo] = useState(false);
@@ -1929,7 +1998,8 @@ function ResultCard({
             <DownloadIcon />
           </button>
         )}
-        {result.state === 'ok' && (
+        {blocked && <span className="status bg-amber-100 text-amber-900">Blocked</span>}
+        {result.state === 'ok' && !blocked && (
           <span className="status bg-emerald-100 text-emerald-900">
             {result.responseTimeMs !== undefined ? formatTime(result.responseTimeMs) : 'Loaded'}
           </span>
@@ -1987,6 +2057,13 @@ function ResultCard({
           </div>
         )}
       </div>
+      {blocked && (
+        <p className="blocked-note">
+          {hostName(site)}'s firewall blocked our test browser. It runs on a cloud server, and many firewalls turn those
+          away wherever they are, so real visitors in {region.label} most likely see the site fine.
+          {freeTry && " This didn't use up a free test."}
+        </p>
+      )}
     </article>
   );
 }

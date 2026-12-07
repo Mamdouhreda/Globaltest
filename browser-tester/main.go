@@ -30,6 +30,9 @@ type result struct {
 	ResponseTimeMs int64  `json:"responseTimeMs"`
 	Error          string `json:"error,omitempty"`
 	HasVideo       bool   `json:"hasVideo,omitempty"`
+	// Blocked means the page loaded but was a firewall or bot-check page,
+	// not the site: see looksBlocked.
+	Blocked bool `json:"blocked,omitempty"`
 }
 
 // main reads TARGET_URL from the environment (set via an ECS RunTask
@@ -75,6 +78,7 @@ func main() {
 		res.Status = "ok"
 		res.ResponseTimeMs = capture.responseTime.Milliseconds()
 		res.HasVideo = len(capture.mp4) > 0
+		res.Blocked = capture.blocked
 	}
 
 	if err := saveResults(testID, outputDir, res, capture.png, capture.mp4); err != nil {
@@ -95,6 +99,8 @@ type captureResult struct {
 	// mp4 is a video of the page scrolling top to bottom. It is nil if the
 	// recording failed, which doesn't fail the test.
 	mp4 []byte
+	// blocked is set when the page was a firewall or bot-check page.
+	blocked bool
 }
 
 // captureSite navigates Chrome to the URL, captures a screenshot, then (if
@@ -174,8 +180,16 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", err)
 	}
 
+	// Reading the page's text only decides how the result is described, so
+	// failing to read it doesn't fail the test.
+	var text pageText
+	if err := chromedp.Run(taskCtx, chromedp.Evaluate(pageTextScript, &text)); err != nil {
+		log.Printf("page text skipped: %v", err)
+	}
+	blocked := looksBlocked(text)
+
 	if !recordVideo {
-		return captureResult{responseTime: responseTime, png: screenshot}, nil
+		return captureResult{responseTime: responseTime, png: screenshot, blocked: blocked}, nil
 	}
 
 	// Stop recording well before the deadline, so a slow page still leaves
@@ -196,6 +210,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		responseTime: responseTime,
 		png:          screenshot,
 		mp4:          mp4,
+		blocked:      blocked,
 	}, nil
 }
 

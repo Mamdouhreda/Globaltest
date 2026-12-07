@@ -627,6 +627,34 @@
   .picker-upsell-cta:hover {
     background: #e43d1b;
   }
+  /* Under the results after a free test from a Pro country: offer more. */
+  .after-trial {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 1px solid rgb(254 78 43 / 0.25);
+    border-radius: 16px;
+    background: #fff8f6;
+    color: #3a1408;
+    font-size: 14px;
+  }
+  .after-trial p {
+    flex: 1 1 18rem;
+    margin: 0;
+  }
+  /* Under a result card whose page was the site's firewall, not the site. */
+  .blocked-note {
+    margin: 0;
+    padding: 8px 12px;
+    border-top: 1px solid rgb(15 23 42 / 0.08);
+    background: #fffbeb;
+    color: #78350f;
+    font-size: 12px;
+    line-height: 1.45;
+  }
   /* "Sign up free" beside "Get Pro": the lighter of the two */
   .picker-signup-cta {
     border: 1px solid #fe4e2b;

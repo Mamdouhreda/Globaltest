@@ -222,6 +222,9 @@ type resultResponse struct {
 	ResponseTimeMs int64  `json:"responseTimeMs,omitempty"`
 	Error          string `json:"error,omitempty"`
 	HasVideo       bool   `json:"hasVideo,omitempty"`
+	// Blocked means the site's firewall showed our browser a block page
+	// instead of the site.
+	Blocked bool `json:"blocked,omitempty"`
 	// Screenshot and Video are presigned S3 links. They are links rather
 	// than inline base64 because Lambda responses are capped at 6MB.
 	Screenshot string `json:"screenshot,omitempty"`
@@ -272,8 +275,9 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// A failed test doesn't use up a free Pro-country try.
-	if res.Status == "error" {
+	// A failed test doesn't use up a free Pro-country try, and nor does one
+	// the site's firewall blocked, since it didn't show the visitor their site.
+	if res.Status == "error" || res.Blocked {
 		refundTrialTest(ctx, id)
 	}
 
