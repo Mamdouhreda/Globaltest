@@ -1,6 +1,10 @@
 package main
 
-import "strings"
+import (
+	"bytes"
+	"image/png"
+	"strings"
+)
 
 // pageTextScript returns the page's title and the start of its visible text,
 // for looksBlocked. Block pages are short, so the first few thousand
@@ -79,4 +83,56 @@ func looksBlocked(page pageText) bool {
 		}
 	}
 	return false
+}
+
+// pageResponse is what the server sent for the page itself (the main frame's
+// last document response, after any redirects).
+type pageResponse struct {
+	Status int64
+	// CFMitigated is Cloudflare's cf-mitigated header, "challenge" when it
+	// answered with its bot check instead of the site.
+	CFMitigated string
+}
+
+// responseBlocked reports whether the server refused the page outright. It
+// catches bot checks whose text isn't on screen yet when the screenshot is
+// taken: Cloudflare's challenge can still be blank then, so looksBlocked has
+// nothing to read. A 403 or 429 is a refusal however the page looks.
+func responseBlocked(r pageResponse) bool {
+	return strings.EqualFold(r.CFMitigated, "challenge") || r.Status == 403 || r.Status == 429
+}
+
+// blankShare is how much of a screenshot must be one colour for the page to
+// count as blank. Even a lone small logo covers more than the rest, so only a
+// page with nothing drawn (or just a tiny spinner) gets past it.
+const blankShare = 0.998
+
+// looksBlank reports whether a PNG screenshot is (almost) all one colour.
+// Every 4th pixel each way is enough to tell, and keeps a 2560x1440 image
+// quick to check. An image that can't be read isn't called blank.
+func looksBlank(screenshot []byte) bool {
+	img, err := png.Decode(bytes.NewReader(screenshot))
+	if err != nil {
+		return false
+	}
+	b := img.Bounds()
+	counts := map[[3]uint8]int{}
+	total := 0
+	for y := b.Min.Y; y < b.Max.Y; y += 4 {
+		for x := b.Min.X; x < b.Max.X; x += 4 {
+			r, g, bl, _ := img.At(x, y).RGBA()
+			// Ignore the lowest bits, so JPEG-like noise and anti-aliasing in
+			// a flat background still count as the same colour.
+			counts[[3]uint8{uint8(r>>8) &^ 3, uint8(g>>8) &^ 3, uint8(bl>>8) &^ 3}]++
+			total++
+		}
+	}
+	if total == 0 {
+		return false
+	}
+	most := 0
+	for _, n := range counts {
+		most = max(most, n)
+	}
+	return float64(most) >= blankShare*float64(total)
 }

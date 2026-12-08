@@ -314,6 +314,10 @@ function describeSiteError(error: string | undefined, region: string): string {
     const from = country.startsWith('United ') ? `the ${country}` : country;
     return `Your site didn't respond from ${from}. Visitors there may not be able to open it.`;
   }
+  // browser-tester's blankPageError: the screenshot showed nothing at all.
+  if (error.includes('came up blank')) {
+    return "The page came up blank from here. The site may be blocking test browsers, or it didn't finish drawing in time.";
+  }
   if (/ERR_CERT|ERR_SSL/.test(error)) {
     return "The site's security certificate was rejected.";
   }

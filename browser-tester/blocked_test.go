@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
 	"strings"
 	"testing"
 )
@@ -24,6 +28,73 @@ func TestLooksBlocked(t *testing.T) {
 	for _, c := range cases {
 		if got := looksBlocked(c.page); got != c.want {
 			t.Errorf("%s: looksBlocked = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestResponseBlocked(t *testing.T) {
+	cases := []struct {
+		name string
+		resp pageResponse
+		want bool
+	}{
+		{"cloudflare challenge", pageResponse{Status: 403, CFMitigated: "challenge"}, true},
+		{"challenge header alone", pageResponse{Status: 200, CFMitigated: "challenge"}, true},
+		{"forbidden", pageResponse{Status: 403}, true},
+		{"rate limited", pageResponse{Status: 429}, true},
+		{"ok", pageResponse{Status: 200}, false},
+		{"not found is the site's own page", pageResponse{Status: 404}, false},
+		{"maintenance is the site's own page", pageResponse{Status: 503}, false},
+		{"unknown", pageResponse{}, false},
+	}
+	for _, c := range cases {
+		if got := responseBlocked(c.resp); got != c.want {
+			t.Errorf("%s: responseBlocked = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// screenshotPNG draws a 2560x1440 screenshot of one colour with a square of
+// another in it, side pixels wide (0 for none).
+func screenshotPNG(t *testing.T, bg, fg color.Color, side int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2560, 1440))
+	for y := 0; y < 1440; y++ {
+		for x := 0; x < 2560; x++ {
+			c := bg
+			if x >= 1000 && x < 1000+side && y >= 500 && y < 500+side {
+				c = fg
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestLooksBlank(t *testing.T) {
+	white := color.RGBA{255, 255, 255, 255}
+	nearWhite := color.RGBA{254, 253, 255, 255}
+	black := color.RGBA{0, 0, 0, 255}
+	cases := []struct {
+		name string
+		png  []byte
+		want bool
+	}{
+		{"all white", screenshotPNG(t, white, black, 0), true},
+		{"all dark", screenshotPNG(t, black, white, 0), true},
+		{"white with a faint speck", screenshotPNG(t, white, nearWhite, 400), true},
+		{"tiny spinner", screenshotPNG(t, white, black, 60), true},
+		{"small logo", screenshotPNG(t, white, black, 300), false},
+		{"real content", screenshotPNG(t, white, black, 1200), false},
+		{"not a png", []byte("nope"), false},
+	}
+	for _, c := range cases {
+		if got := looksBlank(c.png); got != c.want {
+			t.Errorf("%s: looksBlank = %v, want %v", c.name, got, c.want)
 		}
 	}
 }

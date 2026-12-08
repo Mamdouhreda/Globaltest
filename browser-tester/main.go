@@ -19,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
@@ -31,9 +32,17 @@ type result struct {
 	Error          string `json:"error,omitempty"`
 	HasVideo       bool   `json:"hasVideo,omitempty"`
 	// Blocked means the page loaded but was a firewall or bot-check page,
-	// not the site: see looksBlocked.
+	// not the site: see looksBlocked and responseBlocked.
 	Blocked bool `json:"blocked,omitempty"`
+	// Title and HTTPStatus are what the page was, for working out later why
+	// a screenshot looks the way it does. Not shown to the visitor.
+	Title      string `json:"title,omitempty"`
+	HTTPStatus int64  `json:"httpStatus,omitempty"`
 }
+
+// blankPageError is reported when the screenshot shows nothing at all. The
+// frontend matches on "came up blank".
+const blankPageError = "the page came up blank"
 
 // main reads TARGET_URL from the environment (set via an ECS RunTask
 // container override in production, or by hand for local testing), runs one
@@ -79,6 +88,15 @@ func main() {
 		res.ResponseTimeMs = capture.responseTime.Milliseconds()
 		res.HasVideo = len(capture.mp4) > 0
 		res.Blocked = capture.blocked
+		res.Title = capture.title
+		res.HTTPStatus = capture.httpStatus
+		// A blank screenshot shows the visitor nothing, so it isn't a
+		// result: say so, which also gives back a free Pro-country try. A
+		// bot check that hasn't drawn yet is reported as blocked instead.
+		if !capture.blocked && looksBlank(capture.png) {
+			res.Status = "error"
+			res.Error = blankPageError
+		}
 	}
 
 	if err := saveResults(testID, outputDir, res, capture.png, capture.mp4); err != nil {
@@ -101,6 +119,9 @@ type captureResult struct {
 	mp4 []byte
 	// blocked is set when the page was a firewall or bot-check page.
 	blocked bool
+	// title and httpStatus describe the page the screenshot is of.
+	title      string
+	httpStatus int64
 }
 
 // captureSite navigates Chrome to the URL, captures a screenshot, then (if
@@ -156,6 +177,24 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		responseTime time.Duration
 		loadEventEnd float64
 	)
+
+	// Remember each frame's latest document response, to find out later
+	// what the server sent for the page itself once redirects are done.
+	var (
+		responsesMu sync.Mutex
+		responses   = map[cdp.FrameID]pageResponse{}
+	)
+	chromedp.ListenTarget(taskCtx, func(ev any) {
+		r, ok := ev.(*network.EventResponseReceived)
+		if !ok || r.Type != network.ResourceTypeDocument || r.Response == nil {
+			return
+		}
+		mitigated, _ := r.Response.Headers["cf-mitigated"].(string)
+		responsesMu.Lock()
+		responses[r.FrameID] = pageResponse{Status: r.Response.Status, CFMitigated: mitigated}
+		responsesMu.Unlock()
+	})
+
 	start := time.Now()
 
 	if err := chromedp.Run(taskCtx,
@@ -186,10 +225,29 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 	if err := chromedp.Run(taskCtx, chromedp.Evaluate(pageTextScript, &text)); err != nil {
 		log.Printf("page text skipped: %v", err)
 	}
-	blocked := looksBlocked(text)
+	var response pageResponse
+	var tree *page.FrameTree
+	if err := chromedp.Run(taskCtx, chromedp.ActionFunc(func(ctx context.Context) error {
+		var err error
+		tree, err = page.GetFrameTree().Do(ctx)
+		return err
+	})); err != nil {
+		log.Printf("frame tree skipped: %v", err)
+	} else {
+		responsesMu.Lock()
+		response = responses[tree.Frame.ID]
+		responsesMu.Unlock()
+	}
+	blocked := looksBlocked(text) || responseBlocked(response)
 
 	if !recordVideo {
-		return captureResult{responseTime: responseTime, png: screenshot, blocked: blocked}, nil
+		return captureResult{
+			responseTime: responseTime,
+			png:          screenshot,
+			blocked:      blocked,
+			title:        text.Title,
+			httpStatus:   response.Status,
+		}, nil
 	}
 
 	// Stop recording well before the deadline, so a slow page still leaves
@@ -211,6 +269,8 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		png:          screenshot,
 		mp4:          mp4,
 		blocked:      blocked,
+		title:        text.Title,
+		httpStatus:   response.Status,
 	}, nil
 }
 
