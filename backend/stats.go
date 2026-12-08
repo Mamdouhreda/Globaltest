@@ -52,7 +52,9 @@ var browserStats = map[string]bool{
 }
 
 const (
-	statsTimeout  = 300 * time.Millisecond
+	// Long enough for a cold Lambda's first DynamoDB connection, which took
+	// over 300ms in production and lost the count; a warm one takes a few ms.
+	statsTimeout  = 1500 * time.Millisecond
 	statsLifetime = 400 * 24 * time.Hour
 )
 
