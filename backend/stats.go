@@ -1,0 +1,118 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+)
+
+// Daily counts of each step on the way from a visit to paying, for seeing
+// where people stop. They are bare totals per day: nothing about who did what
+// is stored. Each is a row "stats#<date>#<event>" in the rate-limit table
+// with a "count", kept for statsLifetime.
+//
+// Counting must never get in a visitor's way: countEvent waits at most
+// statsTimeout and only logs a failure.
+const (
+	// A test started from a country.
+	statTestStarted = "test_started"
+	// A test used a free Pro-country try.
+	statProTrialUsed = "pro_trial_used"
+	// Refused a Pro country: the free tries were used up.
+	statProLimitHit = "pro_limit_hit"
+	// Refused: today's free tests (the visitor's own, or everyone's) were used up.
+	statDailyLimitHit = "daily_limit_hit"
+	// Refused a scroll video, which is Pro only.
+	statVideoProOnly = "video_pro_only"
+	// A test's outcome, when the visitor's page first sees it.
+	statTestOK      = "test_ok"
+	statTestBlocked = "test_blocked"
+	statTestError   = "test_error"
+	// A Stripe checkout was opened, and one was paid.
+	statCheckoutStarted = "checkout_started"
+	statPaid            = "paid"
+)
+
+// browserStats are the events the browser may count through POST /event,
+// for clicks the backend can't see.
+var browserStats = map[string]bool{
+	// A link to the pricing page was clicked.
+	"pricing_click": true,
+	// The pricing page's "Get Pro" button was pressed.
+	"get_pro_click": true,
+}
+
+const (
+	statsTimeout  = 300 * time.Millisecond
+	statsLifetime = 400 * 24 * time.Hour
+)
+
+// countEvent adds one to today's count of event. It is detached from the
+// request, so a visitor who leaves doesn't cancel it, and bounded by
+// statsTimeout, so a slow DynamoDB never holds a response up for long.
+func countEvent(ctx context.Context, event string) {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	if table == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), statsTimeout)
+	defer cancel()
+
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		log.Printf("stats: %s: %v", event, err)
+		return
+	}
+	now := time.Now().UTC()
+	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(table),
+		Key: map[string]types.AttributeValue{
+			"id": &types.AttributeValueMemberS{Value: "stats#" + now.Format(time.DateOnly) + "#" + event},
+		},
+		UpdateExpression: aws.String("ADD #count :one SET expiresAt = :expires"),
+		ExpressionAttributeNames: map[string]string{
+			"#count": "count",
+		},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":one":     &types.AttributeValueMemberN{Value: "1"},
+			":expires": &types.AttributeValueMemberN{Value: strconv.FormatInt(now.Add(statsLifetime).Unix(), 10)},
+		},
+	})
+	if err != nil {
+		log.Printf("stats: %s: %v", event, err)
+	}
+}
+
+// receiveEvent counts a click the browser reports, from browserStats. The
+// browser sends it with sendBeacon and never reads the answer, so this always
+// answers 204 and quietly ignores anything it doesn't know.
+func receiveEvent(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 512)).Decode(&body); err == nil && browserStats[body.Name] {
+		countEvent(r.Context(), body.Name)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// resultStat names the count for a finished test's outcome.
+func resultStat(res resultResponse) string {
+	switch {
+	case res.Status == "error":
+		return statTestError
+	case res.Blocked:
+		return statTestBlocked
+	default:
+		return statTestOK
+	}
+}

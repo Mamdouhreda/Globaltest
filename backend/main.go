@@ -69,6 +69,7 @@ func main() {
 	mux.HandleFunc("POST /billing/checkout", receiveCheckout)
 	mux.HandleFunc("POST /billing/portal", receivePortal)
 	mux.HandleFunc("POST /stripe/webhook", receiveStripeWebhook)
+	mux.HandleFunc("POST /event", receiveEvent)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "Backend is running")
 	})
@@ -189,7 +190,9 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 
 	if grant.trialKey != "" {
 		rememberTrialTest(r.Context(), testID, grant.trialKey)
+		countEvent(r.Context(), statProTrialUsed)
 	}
+	countEvent(r.Context(), statTestStarted)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(urlResponse{
@@ -274,6 +277,9 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, resultFailedMessage, http.StatusBadGateway)
 		return
 	}
+	// The page stops asking once it has the outcome, so this counts each
+	// test about once.
+	countEvent(ctx, resultStat(res))
 
 	// A failed test doesn't use up a free Pro-country try, and nor does one
 	// the site's firewall blocked, since it didn't show the visitor their site.

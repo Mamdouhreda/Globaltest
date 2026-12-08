@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
-import { AccountButton, AccountProvider, goToBilling, usePlan } from './account';
+import { AccountButton, AccountProvider, countEvent, goToBilling, usePlan } from './account';
 import { SiteHeader } from './site-header';
 import './styles.css';
 
@@ -92,6 +92,7 @@ function ProButton() {
   }, [isSignedIn, plan, go]);
 
   const onClick = () => {
+    if (plan !== 'pro') countEvent('get_pro_click');
     if (!isSignedIn) {
       const back = `${window.location.pathname}?checkout=1`;
       clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });

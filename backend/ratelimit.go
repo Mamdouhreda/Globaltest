@@ -108,6 +108,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	if !pro {
 		trial = !freeRegions[region]
 		if video {
+			countEvent(ctx, statVideoProOnly)
 			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
 			return testGrant{}, false
 		}
@@ -196,6 +197,12 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 			}
 			if !pro && status == http.StatusTooManyRequests {
 				w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
+			}
+			switch {
+			case trial && counter.key == counters[0].key:
+				countEvent(ctx, statProLimitHit)
+			case !pro:
+				countEvent(ctx, statDailyLimitHit)
 			}
 			http.Error(w, counter.message, status)
 			return testGrant{}, false

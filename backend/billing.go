@@ -320,6 +320,7 @@ func receiveCheckout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "couldn't start checkout", http.StatusBadGateway)
 		return
 	}
+	countEvent(ctx, statCheckoutStarted)
 	writeJSON(w, map[string]string{"url": session.URL})
 }
 
@@ -420,6 +421,9 @@ func receiveStripeWebhook(w http.ResponseWriter, r *http.Request) {
 		log.Printf("stripe webhook: %s: %v", event.Type, err)
 		http.Error(w, "couldn't record subscription", http.StatusInternalServerError)
 		return
+	}
+	if event.Type == "checkout.session.completed" {
+		countEvent(r.Context(), statPaid)
 	}
 	w.WriteHeader(http.StatusOK)
 }

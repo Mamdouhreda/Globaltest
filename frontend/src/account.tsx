@@ -10,6 +10,32 @@ const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 export type Plan = 'free' | 'pro';
 
+// Adds one to today's count of a step on the way to Pro (backend/stats.go):
+// a bare total, nothing about who. sendBeacon goes out even as the page
+// navigates away, never holds the page up, and its failures are ignored, so
+// counting can't get in the way. text/plain keeps it a simple request, with
+// no CORS preflight.
+export function countEvent(name: 'pricing_click' | 'get_pro_click'): void {
+  try {
+    navigator.sendBeacon(`${API_URL}/event`, new Blob([JSON.stringify({ name })], { type: 'text/plain' }));
+  } catch {
+    // Counting is best effort.
+  }
+}
+
+// Every page loads this module, so one listener counts clicks on any link to
+// the pricing page, wherever it sits.
+document.addEventListener(
+  'click',
+  (event) => {
+    const link = (event.target as Element | null)?.closest?.('a[href]');
+    if (link && new URL((link as HTMLAnchorElement).href, window.location.href).pathname.replace(/\.html$/, '') === '/pricing') {
+      countEvent('pricing_click');
+    }
+  },
+  { capture: true },
+);
+
 // Code outside React (runTest in main.tsx) reads the signed-in user's token
 // through this, set by TokenBridge below.
 let tokenGetter: (() => Promise<string | null>) | undefined;
