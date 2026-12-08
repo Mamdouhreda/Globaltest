@@ -1,5 +1,52 @@
 @import "tailwindcss";
 
+/* index.html shows only the headline until React draws the full top
+   section (address box, country picker, button), which is much taller.
+   Without this, "How it works" sits in the first screen and then jumps
+   away, the page's whole layout shift. The heights are the full section's,
+   measured at each breakpoint; React replaces this element, so the space
+   goes with it. Re-measure if the top section changes height. */
+.hero-placeholder {
+  min-height: 1098px;
+}
+@media (width >= 40rem) {
+  .hero-placeholder {
+    min-height: 1148px;
+  }
+}
+@media (width >= 48rem) {
+  .hero-placeholder {
+    min-height: 1218px;
+  }
+}
+@media (width >= 64rem) {
+  .hero-placeholder {
+    min-height: 1284px;
+  }
+}
+
+/* The same for the pricing page's plans, and the contact form, which React
+   draws into an empty element (:empty stops reserving once it has). */
+.pricing-placeholder {
+  min-height: 1250px;
+}
+#contact-form:empty {
+  min-height: 816px;
+}
+@media (width >= 40rem) {
+  .pricing-placeholder {
+    min-height: 1298px;
+  }
+  #contact-form:empty {
+    min-height: 652px;
+  }
+}
+@media (width >= 48rem) {
+  .pricing-placeholder {
+    min-height: 862px;
+  }
+}
+
 @layer base {
   :root {
     color: #17202a;
