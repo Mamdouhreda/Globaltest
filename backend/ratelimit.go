@@ -83,6 +83,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		http.Error(w, "couldn't identify the client", http.StatusInternalServerError)
 		return testGrant{}, false
 	}
+	if isBlocked(ip) {
+		log.Printf("rate limit: refused blocked address %s", ip)
+		http.Error(w, blockedMessage, http.StatusForbidden)
+		return testGrant{}, false
+	}
 
 	pro := false
 	var a account
