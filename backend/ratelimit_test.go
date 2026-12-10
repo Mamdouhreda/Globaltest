@@ -58,32 +58,35 @@ func TestDailyCounters(t *testing.T) {
 func TestProTrialCounter(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 
-	cases := []struct {
-		ip, user, want string
-		limit          int
-		says           string
-	}{
-		{"203.0.113.7", "", "trial#203.0.113.7/32#2026-12", 1, "Create a free account for 5 tests a month"},
-		{"2001:db8:1:2:3:4:5:6", "", "trial#2001:db8:1:2::/64#2026-12", 1, "free account"},
-		{"203.0.113.7", "user_abc", "trial#user#user_abc#2026-12", 5, "They come back on 1 January"},
+	counter := proTrialCounter("user_abc", now)
+	if counter.key != "trial#user#user_abc#2026-12" || counter.limit != 5 {
+		t.Errorf("got %s limit %d, want trial#user#user_abc#2026-12 limit 5", counter.key, counter.limit)
 	}
-	for _, c := range cases {
-		counter := proTrialCounter(netip.MustParseAddr(c.ip), c.user, "japan", now)
-		if counter.key != c.want || counter.limit != c.limit {
-			t.Errorf("%s %s: %s limit %d, want %s limit %d", c.ip, c.user, counter.key, counter.limit, c.want, c.limit)
+	if counter.status != http.StatusForbidden {
+		t.Errorf("status %d", counter.status)
+	}
+	// Kept through the whole month: until 1 February for December.
+	if want := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC); !counter.expires.Equal(want) {
+		t.Errorf("expires %v, want %v", counter.expires, want)
+	}
+	for _, part := range []string{"They come back on 1 January", "this month's", "free test", "get Pro"} {
+		if !strings.Contains(counter.message, part) {
+			t.Errorf("message %q should contain %q", counter.message, part)
 		}
-		if counter.status != http.StatusForbidden {
-			t.Errorf("%s %s: status %d", c.ip, c.user, counter.status)
+	}
+}
+
+func TestAccountNeededMessage(t *testing.T) {
+	message := accountNeededMessage("southafrica")
+	// The page offers the sign-up on "free account", and must not take it
+	// for the used-up message, which offers only Pro.
+	for _, part := range []string{"South Africa", "free account", "5 free tests a month", "Pro"} {
+		if !strings.Contains(message, part) {
+			t.Errorf("message %q should contain %q", message, part)
 		}
-		// Kept through the whole month: until 1 February for December.
-		if want := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC); !counter.expires.Equal(want) {
-			t.Errorf("%s %s: expires %v, want %v", c.ip, c.user, counter.expires, want)
-		}
-		for _, part := range []string{c.says, "this month's", "free test", "get Pro"} {
-			if !strings.Contains(counter.message, part) {
-				t.Errorf("%s %s: message %q should contain %q", c.ip, c.user, counter.message, part)
-			}
-		}
+	}
+	if strings.Contains(message, "this month's") {
+		t.Errorf("message %q reads as the used-up message", message)
 	}
 }
 

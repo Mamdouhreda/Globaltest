@@ -1,7 +1,8 @@
 import React from 'react';
-import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth } from '@clerk/react';
+import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth, useClerk } from '@clerk/react';
 
-// Accounts are only needed for Pro: free tests work signed out. Clerk shows
+// The US and UK work signed out; other countries need a free account (5 tests
+// a month) or Pro. Clerk shows
 // the sign-in box (Google, email and the rest are switched on in the Clerk
 // dashboard), and the backend checks the session token on each request.
 
@@ -111,6 +112,12 @@ export function useAccountTrials(): { signedIn: boolean | null; left: number | n
   if (signedIn === null) return { signedIn, left: null };
   if (!signedIn) return { signedIn, left: undefined };
   return { signedIn, left: me ? (me.proTrialsLeft ?? 0) : null };
+}
+
+// Opens Clerk's sign-up box from code, for a test that needs an account.
+export function useOpenSignUp(): () => void {
+  const clerk = useClerk();
+  return () => clerk.openSignUp();
 }
 
 // An inline link that opens Clerk's sign-up box, for use inside a sentence.

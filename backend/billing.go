@@ -54,13 +54,19 @@ const (
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
-// These refuse a free test from another country once the month's are used.
-// The page keys on their wording: "this month's" and "free test" mean the
-// free tests are gone (offer Pro), and "free account" means a signed-out
-// visitor (offer the sign-up too).
-func visitorTrialUsedMessage(now time.Time) string {
-	return fmt.Sprintf("You've used this month's free test from another country. Create a free account for %d tests a month, or get Pro for every country.",
-		proTrialsSignedIn)
+// accountNeededMessage refuses a signed-out visitor a test from another
+// country: those need a free account, which gets proTrialsSignedIn a month.
+// accountTrialsUsedMessage refuses a free account once the month's are used.
+// The page keys on their wording: "free account" means signed out (offer the
+// sign-up), and "this month's" with "free test" means the free tests are gone
+// (offer Pro).
+func accountNeededMessage(region string) string {
+	name := regionNames[region]
+	if name == "" {
+		name = "other countries"
+	}
+	return fmt.Sprintf("Testing from %s needs a free account: %d free tests a month from any country, no card. Or get Pro for every country.",
+		name, proTrialsSignedIn)
 }
 
 func accountTrialsUsedMessage(now time.Time) string {

@@ -48,13 +48,10 @@ type dailyCounter struct {
 	expires time.Time
 }
 
-// Free tests from Pro countries each calendar month (UTC): one for a
-// signed-out visitor, by address, and more for a free account, which is the
-// reason to sign up before paying.
-const (
-	proTrialsSignedOut = 1
-	proTrialsSignedIn  = 5
-)
+// Free tests from Pro countries each calendar month (UTC) for a free account.
+// A signed-out visitor gets none: testing from another country is the reason
+// to sign up, and the step on the way to paying.
+const proTrialsSignedIn = 5
 
 // testGrant is what an allowed test took: refund gives it all back, for a
 // test that then fails to start, and trialKey names the free Pro-country
@@ -72,8 +69,8 @@ type testGrant struct {
 // A signed-in Pro user may test from any region, with video, up to their
 // monthly allowance. Everyone else gets the free regions without video, under
 // the daily per-address limits, plus a few free tests a month from Pro
-// regions (proTrialsSignedOut, or proTrialsSignedIn with a free account), so
-// search visitors can see the country they came for.
+// regions with a free account (proTrialsSignedIn), so search visitors can see
+// the country they came for once they sign up.
 func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) (grant testGrant, ok bool) {
 	ctx := r.Context()
 
@@ -112,6 +109,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	trial := false
 	if !pro {
 		trial = !freeRegions[region]
+		if trial && userID == "" {
+			countEvent(ctx, statAccountNeeded)
+			http.Error(w, accountNeededMessage(region), http.StatusForbidden)
+			return testGrant{}, false
+		}
 		if video {
 			countEvent(ctx, statVideoProOnly)
 			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
@@ -160,7 +162,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	} else {
 		counters, err = loadDailyCounters(ip, now)
 		if trial {
-			counters = append([]dailyCounter{proTrialCounter(ip, userID, region, now)}, counters...)
+			counters = append([]dailyCounter{proTrialCounter(userID, now)}, counters...)
 		}
 	}
 	if err != nil {
@@ -280,32 +282,19 @@ func dailyCounters(ip netip.Addr, now time.Time, perIP, perRange, global int) []
 	}
 }
 
-// proTrialCounter counts free tests from Pro regions for the month: by
-// account for a signed-in free user, otherwise by address (a /64 for IPv6).
-// It comes first, so a used-up allowance is refused before it touches the
-// daily counters, and it's checked atomically like the rest, so picking
+// proTrialCounter counts a free account's tests from Pro regions for the
+// month. It comes first, so a used-up allowance is refused before it touches
+// the daily counters, and it's checked atomically like the rest, so picking
 // several Pro countries at once never starts more than the allowance.
-func proTrialCounter(ip netip.Addr, userID, region string, now time.Time) dailyCounter {
+// Signed-out visitors never get here: allowTest sends them to sign up.
+func proTrialCounter(userID string, now time.Time) dailyCounter {
 	month := now.Format("2006-01")
 	// Kept a month past its own, so it's still there all month long.
 	expires := time.Date(now.Year(), now.Month()+2, 1, 0, 0, 0, 0, time.UTC)
-	if userID != "" {
-		return dailyCounter{
-			key:     "trial#user#" + userID + "#" + month,
-			limit:   proTrialsSignedIn,
-			message: accountTrialsUsedMessage(now),
-			status:  http.StatusForbidden,
-			expires: expires,
-		}
-	}
-	address := netip.PrefixFrom(ip, 32)
-	if ip.Is6() {
-		address = netip.PrefixFrom(ip, 64)
-	}
 	return dailyCounter{
-		key:     "trial#" + address.Masked().String() + "#" + month,
-		limit:   proTrialsSignedOut,
-		message: visitorTrialUsedMessage(now),
+		key:     "trial#user#" + userID + "#" + month,
+		limit:   proTrialsSignedIn,
+		message: accountTrialsUsedMessage(now),
 		status:  http.StatusForbidden,
 		expires: expires,
 	}
@@ -380,7 +369,7 @@ func proTrialsLeft(ctx context.Context, userID string, now time.Time) (int, erro
 	if err != nil {
 		return 0, err
 	}
-	key := proTrialCounter(netip.Addr{}, userID, "", now).key
+	key := proTrialCounter(userID, now).key
 	out, err := client.GetItem(ctx, &dynamodb.GetItemInput{
 		TableName: aws.String(table),
 		Key:       map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: key}},

@@ -712,7 +712,7 @@
   .picker-signup-cta:hover {
     background: #fff3f0;
   }
-  /* A free visitor's one free test from a Pro country */
+  /* A free visitor's free tests from Pro countries (or, signed out, the ones a free account gets) */
   .picker-free-try {
     background: #dcfce7;
     color: #14532d;

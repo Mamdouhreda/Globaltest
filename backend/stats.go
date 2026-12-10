@@ -27,6 +27,8 @@ const (
 	statTestStarted = "test_started"
 	// A test used a free Pro-country try.
 	statProTrialUsed = "pro_trial_used"
+	// Refused a Pro country to a signed-out visitor: it needs a free account.
+	statAccountNeeded = "account_needed"
 	// Refused a Pro country: the free tries were used up.
 	statProLimitHit = "pro_limit_hit"
 	// Refused: today's free tests (the visitor's own, or everyone's) were used up.
