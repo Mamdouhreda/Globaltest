@@ -22,6 +22,7 @@ import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
 import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
+import { LiveButton } from './live';
 import { SiteHeader } from './site-header';
 import { AccountButton, AccountProvider, authHeaders, SignUpFreeButton, SignUpLink, useAccountTrials, useOpenSignUp, usePlan } from './account';
 import './reach';
@@ -2061,6 +2062,7 @@ function ResultCard({
           </div>
         )}
       </div>
+      {result.state === 'ok' && !blocked && <LiveButton region={region} site={site} screenshot={screenshot} />}
       {bannerScreenshot && !blocked && (
         <p className="cookie-note">
           <CookieIcon />

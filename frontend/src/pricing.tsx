@@ -46,6 +46,7 @@ const PLANS: Plan[] = [
       'Every country we run, and each new one we add',
       '1,000 tests a month (1 test = 1 country)',
       'Scrolling video of the whole page',
+      'Live browsing in the country: click around your site, 12 sessions a month',
       'Screenshot and load time',
     ],
   },
