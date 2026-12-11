@@ -38,6 +38,10 @@ type result struct {
 	// a screenshot looks the way it does. Not shown to the visitor.
 	Title      string `json:"title,omitempty"`
 	HTTPStatus int64  `json:"httpStatus,omitempty"`
+	// CookieBanner means the page first showed a cookie banner, which the
+	// browser accepted: the screenshot is the page behind it, and
+	// <id>-banner.png is the page as it first appeared.
+	CookieBanner bool `json:"cookieBanner,omitempty"`
 }
 
 // blankPageError is reported when the screenshot shows nothing at all. The
@@ -90,6 +94,7 @@ func main() {
 		res.Blocked = capture.blocked
 		res.Title = capture.title
 		res.HTTPStatus = capture.httpStatus
+		res.CookieBanner = len(capture.bannerPNG) > 0
 		// A blank screenshot shows the visitor nothing, so it isn't a
 		// result: say so, which also gives back a free Pro-country try. A
 		// bot check that hasn't drawn yet is reported as blocked instead.
@@ -99,7 +104,7 @@ func main() {
 		}
 	}
 
-	if err := saveResults(testID, outputDir, res, capture.png, capture.mp4); err != nil {
+	if err := saveResults(testID, outputDir, res, capture.png, capture.bannerPNG, capture.mp4); err != nil {
 		log.Fatalf("failed to write results: %v", err)
 	}
 
@@ -114,6 +119,10 @@ func main() {
 type captureResult struct {
 	responseTime time.Duration
 	png          []byte
+	// bannerPNG is the page as it first appeared, cookie banner and all,
+	// when the browser accepted one; png is then the page behind it. Nil
+	// when there was no banner.
+	bannerPNG []byte
 	// mp4 is a video of the page scrolling top to bottom. It is nil if the
 	// recording failed, which doesn't fail the test.
 	mp4 []byte
@@ -240,10 +249,25 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 	}
 	blocked := looksBlocked(text) || responseBlocked(response)
 
+	// Accept a cookie banner and screenshot the page behind it, keeping the
+	// first screenshot to show the banner. A bot-check page has no banner
+	// worth accepting. If the second screenshot fails or comes up blank
+	// (say the button reloaded the page), the first one stands alone.
+	var bannerShot []byte
+	if !blocked && acceptCookieBanner(taskCtx) {
+		var clean []byte
+		if err := chromedp.Run(taskCtx, chromedp.CaptureScreenshot(&clean)); err != nil {
+			log.Printf("screenshot after cookie banner skipped: %v", err)
+		} else if !looksBlank(clean) {
+			bannerShot, screenshot = screenshot, clean
+		}
+	}
+
 	if !recordVideo {
 		return captureResult{
 			responseTime: responseTime,
 			png:          screenshot,
+			bannerPNG:    bannerShot,
 			blocked:      blocked,
 			title:        text.Title,
 			httpStatus:   response.Status,
@@ -267,6 +291,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 	return captureResult{
 		responseTime: responseTime,
 		png:          screenshot,
+		bannerPNG:    bannerShot,
 		mp4:          mp4,
 		blocked:      blocked,
 		title:        text.Title,
@@ -445,9 +470,9 @@ const (
 // saveResults writes the result with its screenshot and video. If that
 // fails, it writes an error result on its own, so the visitor is told the
 // test failed (and keeps their free try) rather than left waiting.
-func saveResults(testID, outputDir string, res result, png, mp4 []byte) error {
+func saveResults(testID, outputDir string, res result, png, bannerPNG, mp4 []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), saveBudget)
-	err := writeResults(ctx, testID, outputDir, res, png, mp4)
+	err := writeResults(ctx, testID, outputDir, res, png, bannerPNG, mp4)
 	cancel()
 	if err == nil {
 		return nil
@@ -464,26 +489,32 @@ func saveResults(testID, outputDir string, res result, png, mp4 []byte) error {
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), fallbackBudget)
 	defer cancel()
-	if fallbackErr := writeResults(ctx, testID, outputDir, fallback, nil, nil); fallbackErr != nil {
+	if fallbackErr := writeResults(ctx, testID, outputDir, fallback, nil, nil, nil); fallbackErr != nil {
 		return fmt.Errorf("%w; error result too: %v", err, fallbackErr)
 	}
 	return nil
 }
 
-func writeResults(ctx context.Context, testID, outputDir string, res result, png, mp4 []byte) error {
+func writeResults(ctx context.Context, testID, outputDir string, res result, png, bannerPNG, mp4 []byte) error {
 	if bucket := os.Getenv("RESULTS_BUCKET"); bucket != "" {
-		return uploadToS3(ctx, bucket, testID, res, png, mp4)
+		return uploadToS3(ctx, bucket, testID, res, png, bannerPNG, mp4)
 	}
-	return writeLocal(outputDir, testID, res, png, mp4)
+	return writeLocal(outputDir, testID, res, png, bannerPNG, mp4)
 }
 
-func writeLocal(outputDir, testID string, res result, png, mp4 []byte) error {
+func writeLocal(outputDir, testID string, res result, png, bannerPNG, mp4 []byte) error {
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		return err
 	}
 
 	if len(png) > 0 {
 		if err := os.WriteFile(filepath.Join(outputDir, testID+".png"), png, 0o644); err != nil {
+			return err
+		}
+	}
+
+	if len(bannerPNG) > 0 {
+		if err := os.WriteFile(filepath.Join(outputDir, testID+"-banner.png"), bannerPNG, 0o644); err != nil {
 			return err
 		}
 	}
@@ -501,7 +532,7 @@ func writeLocal(outputDir, testID string, res result, png, mp4 []byte) error {
 	return os.WriteFile(filepath.Join(outputDir, testID+".json"), resJSON, 0o644)
 }
 
-func uploadToS3(ctx context.Context, bucket, testID string, res result, png, mp4 []byte) error {
+func uploadToS3(ctx context.Context, bucket, testID string, res result, png, bannerPNG, mp4 []byte) error {
 	var opts []func(*config.LoadOptions) error
 	if region := os.Getenv("RESULTS_BUCKET_REGION"); region != "" {
 		opts = append(opts, config.WithRegion(region))
@@ -520,6 +551,17 @@ func uploadToS3(ctx context.Context, bucket, testID string, res result, png, mp4
 			ContentType: aws.String("image/png"),
 		}); err != nil {
 			return fmt.Errorf("upload screenshot: %w", err)
+		}
+	}
+
+	if len(bannerPNG) > 0 {
+		if _, err := client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket:      aws.String(bucket),
+			Key:         aws.String("results/" + testID + "-banner.png"),
+			Body:        bytes.NewReader(bannerPNG),
+			ContentType: aws.String("image/png"),
+		}); err != nil {
+			return fmt.Errorf("upload cookie banner screenshot: %w", err)
 		}
 	}
 

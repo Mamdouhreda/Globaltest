@@ -228,10 +228,16 @@ type resultResponse struct {
 	// Blocked means the site's firewall showed our browser a block page
 	// instead of the site.
 	Blocked bool `json:"blocked,omitempty"`
-	// Screenshot and Video are presigned S3 links. They are links rather
-	// than inline base64 because Lambda responses are capped at 6MB.
-	Screenshot string `json:"screenshot,omitempty"`
-	Video      string `json:"video,omitempty"`
+	// CookieBanner means the page first showed a cookie banner, which the
+	// test browser accepted: Screenshot is the page behind it, and
+	// BannerScreenshot the page as it first appeared.
+	CookieBanner bool `json:"cookieBanner,omitempty"`
+	// Screenshot, BannerScreenshot and Video are presigned S3 links. They
+	// are links rather than inline base64 because Lambda responses are
+	// capped at 6MB.
+	Screenshot       string `json:"screenshot,omitempty"`
+	BannerScreenshot string `json:"bannerScreenshot,omitempty"`
+	Video            string `json:"video,omitempty"`
 }
 
 // receiveResult reports the outcome of a Fargate test by reading the result
@@ -299,6 +305,19 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		res.Screenshot = screenshot.URL
+
+		if res.CookieBanner {
+			banner, err := presign.PresignGetObject(ctx, &s3.GetObjectInput{
+				Bucket: aws.String(bucket),
+				Key:    aws.String("results/" + id + "-banner.png"),
+			}, s3.WithPresignExpires(time.Hour))
+			if err != nil {
+				log.Printf("result %s: %v", id, err)
+				http.Error(w, resultFailedMessage, http.StatusBadGateway)
+				return
+			}
+			res.BannerScreenshot = banner.URL
+		}
 	}
 
 	if res.HasVideo {

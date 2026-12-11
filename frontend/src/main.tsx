@@ -49,13 +49,18 @@ type ResultResponse = {
   blocked?: boolean;
   error?: string;
   screenshot?: string;
+  // The page showed a cookie banner, which the test browser accepted:
+  // screenshot is the page behind it, bannerScreenshot the page as it first
+  // appeared, banner and all.
+  cookieBanner?: boolean;
+  bannerScreenshot?: string;
   // A link to a video of the page scrolling top to bottom.
   video?: string;
 };
 
 type RegionResult =
   | { state: 'running'; startedAt: number }
-  | { state: 'ok'; responseTimeMs?: number; screenshot?: string; video?: string; blocked?: boolean }
+  | { state: 'ok'; responseTimeMs?: number; screenshot?: string; bannerScreenshot?: string; video?: string; blocked?: boolean }
   | { state: 'error'; error: string };
 
 // Where a country's browsers run, as a dot on the world map. x and y are
@@ -112,7 +117,11 @@ const REGIONS: Region[] = [
 // The continents in the country picker, in the order it lists them.
 const AREAS = ['This computer', 'Americas', 'Europe', 'Asia Pacific', 'Middle East and Africa'];
 
-type Shot = { region: Region; screenshot: string; responseTimeMs?: number; video?: string };
+type Shot = { region: Region; screenshot: string; bannerScreenshot?: string; responseTimeMs?: number; video?: string };
+
+// What a result shows: the page (behind any cookie banner), the page with
+// the cookie banner it first showed, or the scroll video.
+type View = 'screenshot' | 'banner' | 'video';
 
 type Example = { name: string; url: string; date: string; shots: Shot[] };
 
@@ -209,8 +218,10 @@ function hostName(site: string): string {
 // Saves a screenshot as a file. A result's screenshot is a link to another
 // server, which the browser only saves if it is fetched first; if that isn't
 // allowed, the image opens in a new tab to save from there.
-async function downloadScreenshot(shot: Shot, site: string) {
-  let href = shot.screenshot;
+async function downloadScreenshot(shot: Shot, site: string, view: View = 'screenshot') {
+  const banner = view === 'banner' && shot.bannerScreenshot;
+  const source = banner ? shot.bannerScreenshot! : shot.screenshot;
+  let href = source;
   if (!href.startsWith('data:')) {
     try {
       const response = await fetch(href);
@@ -220,13 +231,13 @@ async function downloadScreenshot(shot: Shot, site: string) {
       href = URL.createObjectURL(await response.blob());
       setTimeout(() => URL.revokeObjectURL(href), 10_000);
     } catch {
-      window.open(shot.screenshot, '_blank', 'noopener');
+      window.open(source, '_blank', 'noopener');
       return;
     }
   }
   const link = document.createElement('a');
   link.href = href;
-  link.download = `${hostName(site)}-${shot.region.value || 'local'}.png`;
+  link.download = `${hostName(site)}-${shot.region.value || 'local'}${banner ? '-cookie-banner' : ''}.png`;
   link.click();
 }
 
@@ -381,6 +392,7 @@ async function runTest(
         state: 'ok',
         responseTimeMs: result.responseTimeMs,
         screenshot: result.screenshot,
+        bannerScreenshot: result.cookieBanner ? result.bannerScreenshot : undefined,
         video: result.video,
         blocked: result.blocked,
       };
@@ -1085,7 +1097,7 @@ function ExampleShowcase({
 }: {
   example: Example;
   hold: boolean;
-  onZoom: (shot: Shot, showVideo: boolean) => void;
+  onZoom: (shot: Shot, view: View) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(REDUCE_MOTION);
@@ -1114,7 +1126,7 @@ function ExampleShowcase({
         <div className="showcase-screen">
           <button
             type="button"
-            onClick={() => onZoom(shot, playing)}
+            onClick={() => onZoom(shot, playing ? 'video' : 'screenshot')}
             aria-label={`Enlarge ${example.url} from ${shot.region.label}`}
             className="block size-full cursor-zoom-in"
           >
@@ -1192,7 +1204,7 @@ function App() {
   const [results, setResults] = useState<Record<string, RegionResult>>({});
   // The enlarged view holds every shot of the test, so it can flip between
   // countries in place.
-  const [zoomed, setZoomed] = useState<{ shots: Shot[]; index: number; showVideo: boolean; site: string } | null>(null);
+  const [zoomed, setZoomed] = useState<{ shots: Shot[]; index: number; view: View; site: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [exampleIndex, setExampleIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -1480,12 +1492,18 @@ function App() {
   for (const region of resultRegions) {
     const result = results[region.value];
     if (result.state === 'ok' && result.screenshot) {
-      resultShots.push({ region, screenshot: result.screenshot, responseTimeMs: result.responseTimeMs, video: result.video });
+      resultShots.push({
+        region,
+        screenshot: result.screenshot,
+        bannerScreenshot: result.bannerScreenshot,
+        responseTimeMs: result.responseTimeMs,
+        video: result.video,
+      });
     }
   }
 
-  function zoom(shots: Shot[], shot: Shot, showVideo: boolean, site: string) {
-    setZoomed({ shots, index: Math.max(0, shots.findIndex((item) => item.region.value === shot.region.value)), showVideo, site });
+  function zoom(shots: Shot[], shot: Shot, view: View, site: string) {
+    setZoomed({ shots, index: Math.max(0, shots.findIndex((item) => item.region.value === shot.region.value)), view, site });
   }
 
   async function copyTestLink() {
@@ -1740,7 +1758,7 @@ function App() {
                 site={testedUrl}
                 freeTry={plan !== 'pro' && isProCountry(region.value)}
                 onRetry={() => retryRegion(region.value)}
-                onZoom={(shot, showVideo) => zoom(resultShots, shot, showVideo, testedUrl)}
+                onZoom={(shot, view) => zoom(resultShots, shot, view, testedUrl)}
               />
             ))}
           </div>
@@ -1803,7 +1821,7 @@ function App() {
               </p>
             )}
           </div>
-          <ExampleShowcase key={shown.url} example={shown} hold={zoomed !== null} onZoom={(shot, showVideo) => zoom(shown.shots, shot, showVideo, shown.url)} />
+          <ExampleShowcase key={shown.url} example={shown} hold={zoomed !== null} onZoom={(shot, view) => zoom(shown.shots, shot, view, shown.url)} />
         </section>
       )}
 
@@ -1811,7 +1829,7 @@ function App() {
         <ScreenshotDialog
           shots={zoomed.shots}
           start={zoomed.index}
-          startOnVideo={zoomed.showVideo}
+          startView={zoomed.view}
           site={zoomed.site}
           onClose={() => setZoomed(null)}
         />
@@ -1950,26 +1968,28 @@ function ResultCard({
   // gives back.
   freeTry: boolean;
   onRetry: () => void;
-  onZoom: (shot: Shot, showVideo: boolean) => void;
+  onZoom: (shot: Shot, view: View) => void;
 }) {
-  const { screenshot, responseTimeMs, video } = result.state === 'ok' ? result : {};
+  const { screenshot, bannerScreenshot, responseTimeMs, video } = result.state === 'ok' ? result : {};
   const blocked = result.state === 'ok' && Boolean(result.blocked);
-  // A result with a video has tabs to swap between it and the screenshot.
-  // The screenshot shows first; the video plays once its tab is picked.
-  const [showVideo, setShowVideo] = useState(false);
-  const playing = Boolean(video && showVideo);
+  // A result with a cookie banner or a video has tabs to swap between them
+  // and the screenshot. The screenshot of the page shows first; the banner
+  // or video once its tab is picked.
+  const [view, setView] = useState<View>('screenshot');
+  const playing = Boolean(video && view === 'video');
+  const shot: Shot | undefined = screenshot ? { region, screenshot, bannerScreenshot, responseTimeMs, video } : undefined;
 
   return (
     <article className="glass-card overflow-hidden rounded-2xl">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
         <span aria-hidden>{region.flag}</span>
         <h3 className="min-w-0 flex-1 basis-20 truncate text-sm font-semibold text-slate-900">{region.label}</h3>
-        {video && screenshot && <ViewToggle showVideo={showVideo} onChange={setShowVideo} label={region.label} />}
+        {shot && <ViewToggle shot={shot} view={view} onChange={setView} />}
         {result.state === 'running' && <span className="status bg-amber-100 text-amber-900">Running</span>}
         {screenshot && (
           <button
             type="button"
-            onClick={() => downloadScreenshot({ region, screenshot, responseTimeMs, video }, site)}
+            onClick={() => downloadScreenshot({ region, screenshot, bannerScreenshot, responseTimeMs, video }, site, view)}
             aria-label={`Download screenshot from ${region.label}`}
             title="Download screenshot"
             className="icon-button"
@@ -1991,7 +2011,7 @@ function ResultCard({
           (screenshot ? (
             <button
               type="button"
-              onClick={() => onZoom({ region, screenshot, responseTimeMs, video }, playing)}
+              onClick={() => onZoom({ region, screenshot, bannerScreenshot, responseTimeMs, video }, view)}
               aria-label={playing ? `Watch the scroll video from ${region.label}` : `Enlarge screenshot from ${region.label}`}
               className="screenshot-button relative block size-full"
             >
@@ -2008,7 +2028,12 @@ function ResultCard({
                   className="fade-in block size-full object-cover object-top"
                 />
               ) : (
-                <img src={screenshot} alt="" className="fade-in block size-full object-cover object-top" />
+                <img
+                  key={view}
+                  src={view === 'banner' && bannerScreenshot ? bannerScreenshot : screenshot}
+                  alt=""
+                  className="fade-in block size-full object-cover object-top"
+                />
               )}
             </button>
           ) : (
@@ -2036,6 +2061,23 @@ function ResultCard({
           </div>
         )}
       </div>
+      {bannerScreenshot && !blocked && (
+        <p className="cookie-note">
+          <CookieIcon />
+          <span>
+            Visitors in {region.label} see a cookie banner first.{' '}
+            {view === 'banner' ? (
+              <button type="button" onClick={() => setView('screenshot')} className="cookie-note-link">
+                Show the page behind it
+              </button>
+            ) : (
+              <button type="button" onClick={() => setView('banner')} className="cookie-note-link">
+                See the banner
+              </button>
+            )}
+          </span>
+        </p>
+      )}
       {blocked && (
         <p className="blocked-note">
           {hostName(site)}'s firewall blocked our test browser. It runs on a cloud server, and many firewalls turn those
@@ -2047,29 +2089,53 @@ function ResultCard({
   );
 }
 
-// The Screenshot and Video tabs of a result that has a video.
+// The tabs of a result that has more than its screenshot: Page and Banner
+// when the page first showed a cookie banner, Screenshot and Video when it
+// has a scroll video, or all three. Nothing when there is only the screenshot.
 function ViewToggle({
-  showVideo,
+  shot,
+  view,
   onChange,
-  label,
   className = '',
 }: {
-  showVideo: boolean;
-  onChange: (showVideo: boolean) => void;
-  label: string;
+  shot: Shot;
+  view: View;
+  onChange: (view: View) => void;
   className?: string;
 }) {
+  if (!shot.bannerScreenshot && !shot.video) {
+    return null;
+  }
   return (
-    <div className={`view-toggle ${className}`} role="group" aria-label={`View for ${label}`}>
-      <button type="button" aria-pressed={!showVideo} onClick={() => onChange(false)}>
+    <div className={`view-toggle ${className}`} role="group" aria-label={`View for ${shot.region.label}`}>
+      <button type="button" aria-pressed={view === 'screenshot'} onClick={() => onChange('screenshot')}>
         <ImageIcon />
-        Screenshot
+        {shot.bannerScreenshot ? 'Page' : 'Screenshot'}
       </button>
-      <button type="button" aria-pressed={showVideo} onClick={() => onChange(true)}>
-        <PlayIcon />
-        Video
-      </button>
+      {shot.bannerScreenshot && (
+        <button type="button" aria-pressed={view === 'banner'} onClick={() => onChange('banner')}>
+          <CookieIcon />
+          Banner
+        </button>
+      )}
+      {shot.video && (
+        <button type="button" aria-pressed={view === 'video'} onClick={() => onChange('video')}>
+          <PlayIcon />
+          Video
+        </button>
+      )}
     </div>
+  );
+}
+
+function CookieIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
+      <path d="M13.9 8.6A6 6 0 1 1 7.4 2.1a2 2 0 0 0 2.4 2.4 2 2 0 0 0 2.4 2.4 2 2 0 0 0 1.7 1.7Z" />
+      <circle cx="5.5" cy="7" r=".9" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="10.5" r=".9" fill="currentColor" stroke="none" />
+      <circle cx="10.8" cy="9.6" r=".7" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 
@@ -2124,21 +2190,25 @@ function ChevronIcon({ flip }: { flip?: boolean }) {
 function ScreenshotDialog({
   shots,
   start,
-  startOnVideo,
+  startView,
   site,
   onClose,
 }: {
   shots: Shot[];
   start: number;
-  startOnVideo: boolean;
+  startView: View;
   site: string;
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(start);
-  const { region, screenshot, responseTimeMs, video } = shots[index];
+  const { region, screenshot, bannerScreenshot, video } = shots[index];
+  const { responseTimeMs } = shots[index];
   const dialogRef = useRef<HTMLDialogElement>(null);
-  // The view opens on the tab its card was showing.
-  const [showVideo, setShowVideo] = useState(startOnVideo);
+  // The view opens on the tab its card was showing. A country without that
+  // tab shows its screenshot.
+  const [chosenView, setView] = useState<View>(startView);
+  const view: View =
+    (chosenView === 'video' && !video) || (chosenView === 'banner' && !bannerScreenshot) ? 'screenshot' : chosenView;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -2194,16 +2264,16 @@ function ScreenshotDialog({
               </button>
             </div>
           )}
-          <button type="button" onClick={() => downloadScreenshot(shots[index], site)} className="retry-button">
+          <button type="button" onClick={() => downloadScreenshot(shots[index], site, view)} className="retry-button">
             Download
           </button>
           <button type="button" onClick={() => dialogRef.current?.close()} className="retry-button">
             Close
           </button>
         </header>
-        {video && <ViewToggle showVideo={showVideo} onChange={setShowVideo} label={region.label} className="mx-4 mb-3" />}
+        <ViewToggle shot={shots[index]} view={view} onChange={setView} className="mx-4 mb-3" />
         <div className="min-h-0 overflow-auto">
-          {video && showVideo ? (
+          {video && view === 'video' ? (
             // Only rendered once the video view is open, so nothing downloads
             // until someone asks to watch.
             <video
@@ -2216,7 +2286,11 @@ function ScreenshotDialog({
               className="block w-full"
             />
           ) : (
-            <img src={screenshot} alt={`Screenshot from ${region.label}`} className="block w-full" />
+            <img
+              src={view === 'banner' && bannerScreenshot ? bannerScreenshot : screenshot}
+              alt={view === 'banner' ? `Screenshot with the cookie banner, from ${region.label}` : `Screenshot from ${region.label}`}
+              className="block w-full"
+            />
           )}
         </div>
       </div>
