@@ -32,6 +32,17 @@ data "aws_ssm_parameter" "stripe_webhook_secret" {
   name     = "/${var.project_name}/stripe-webhook-secret"
 }
 
+# Signs live browsing tokens (backend/live.go). The Worker holds the same
+# value as its LIVE_SECRET secret, so the two must be set together:
+#   secret=$(openssl rand -hex 32)
+#   aws ssm put-parameter --region us-east-1 --type SecureString \
+#     --name /globaltest/live-secret --value "$secret"
+#   echo "$secret" | npx wrangler secret put LIVE_SECRET   # in frontend/
+data "aws_ssm_parameter" "live_secret" {
+  provider = aws.us
+  name     = "/${var.project_name}/live-secret"
+}
+
 data "aws_ssm_parameter" "backend_image_tag" {
   provider = aws.us
   name     = "/${var.project_name}/backend-image-tag"

@@ -28,6 +28,18 @@ variable "rate_limit_pro_monthly" {
   default     = 1000
 }
 
+variable "live_sessions_pro_monthly" {
+  description = "Live browsing sessions one Pro user may start per billing month. Each lasts at most 5 minutes."
+  type        = number
+  default     = 12
+}
+
+variable "live_relay_url" {
+  description = "The live browsing relay both ends connect to (frontend/worker/live.js)."
+  type        = string
+  default     = "wss://testglobally.com/api/live/connect"
+}
+
 variable "clerk_issuer" {
   description = "Clerk Frontend API URL: the issuer of session tokens. Development and production instances differ."
   type        = string

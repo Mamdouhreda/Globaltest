@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -79,12 +81,32 @@ func splitCommaList(value string) []string {
 // browser-tester container against targetURL in the given region. It
 // returns the started task's ARN without waiting for the task to finish.
 func runBrowserTestTask(ctx context.Context, cfg regionConfig, targetURL, testID string, recordVideo bool) (string, error) {
+	return runTask(ctx, cfg, targetURL, map[string]string{
+		"TEST_ID":               testID,
+		"RESULTS_BUCKET":        os.Getenv("RESULTS_BUCKET"),
+		"RESULTS_BUCKET_REGION": os.Getenv("RESULTS_BUCKET_REGION"),
+		"RECORD_VIDEO":          strconv.FormatBool(recordVideo),
+	})
+}
+
+// runTask starts browser-tester in the region on targetURL, with env added
+// to its settings, and returns the task's ARN.
+func runTask(ctx context.Context, cfg regionConfig, targetURL string, env map[string]string) (string, error) {
 	awsCfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(cfg.awsRegion))
 	if err != nil {
 		return "", fmt.Errorf("load AWS config: %w", err)
 	}
 
 	client := ecs.NewFromConfig(awsCfg)
+
+	environment := []types.KeyValuePair{
+		{Name: aws.String("TARGET_URL"), Value: aws.String(targetURL)},
+		// The browser takes this country's language and time zone.
+		{Name: aws.String("COUNTRY"), Value: aws.String(cfg.country)},
+	}
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		environment = append(environment, types.KeyValuePair{Name: aws.String(name), Value: aws.String(env[name])})
+	}
 
 	output, err := client.RunTask(ctx, &ecs.RunTaskInput{
 		Cluster:        aws.String(cfg.clusterARN),
@@ -101,16 +123,8 @@ func runBrowserTestTask(ctx context.Context, cfg regionConfig, targetURL, testID
 		Overrides: &types.TaskOverride{
 			ContainerOverrides: []types.ContainerOverride{
 				{
-					Name: aws.String(browserTesterContainerName),
-					Environment: []types.KeyValuePair{
-						{Name: aws.String("TARGET_URL"), Value: aws.String(targetURL)},
-						{Name: aws.String("TEST_ID"), Value: aws.String(testID)},
-						{Name: aws.String("RESULTS_BUCKET"), Value: aws.String(os.Getenv("RESULTS_BUCKET"))},
-						{Name: aws.String("RESULTS_BUCKET_REGION"), Value: aws.String(os.Getenv("RESULTS_BUCKET_REGION"))},
-						{Name: aws.String("RECORD_VIDEO"), Value: aws.String(strconv.FormatBool(recordVideo))},
-						// The browser takes this country's language and time zone.
-						{Name: aws.String("COUNTRY"), Value: aws.String(cfg.country)},
-					},
+					Name:        aws.String(browserTesterContainerName),
+					Environment: environment,
 				},
 			},
 		},
@@ -127,4 +141,19 @@ func runBrowserTestTask(ctx context.Context, cfg regionConfig, targetURL, testID
 	}
 
 	return aws.ToString(output.Tasks[0].TaskArn), nil
+}
+
+// stopTask stops a task runTask started, for a live session the visitor
+// ended early. A task that has already stopped is not an error.
+func stopTask(ctx context.Context, cfg regionConfig, taskArn, reason string) error {
+	awsCfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(cfg.awsRegion))
+	if err != nil {
+		return fmt.Errorf("load AWS config: %w", err)
+	}
+	_, err = ecs.NewFromConfig(awsCfg).StopTask(ctx, &ecs.StopTaskInput{
+		Cluster: aws.String(cfg.clusterARN),
+		Task:    aws.String(taskArn),
+		Reason:  aws.String(reason),
+	})
+	return err
 }

@@ -70,6 +70,8 @@ func main() {
 	mux.HandleFunc("POST /billing/portal", receivePortal)
 	mux.HandleFunc("POST /stripe/webhook", receiveStripeWebhook)
 	mux.HandleFunc("POST /event", receiveEvent)
+	mux.HandleFunc("POST /live/start", receiveLiveStart)
+	mux.HandleFunc("POST /live/stop", receiveLiveStop)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "Backend is running")
 	})

@@ -536,9 +536,10 @@ data "aws_iam_policy_document" "backend_task_permissions" {
   }
 
   # UpdateItem counts tests; GetItem shows a Pro user's monthly usage on the
-  # account page.
+  # account page. PutItem and DeleteItem take and free a Pro user's one live
+  # session at a time (backend/live.go).
   statement {
-    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:DeleteItem"]
     resources = [aws_dynamodb_table.rate_limits.arn]
   }
 
@@ -691,6 +692,12 @@ resource "aws_lambda_function" "backend" {
       STRIPE_PRICE_ID          = var.stripe_price_id
       STRIPE_SECRET_KEY        = data.aws_ssm_parameter.stripe_secret_key.value
       STRIPE_WEBHOOK_SECRET    = data.aws_ssm_parameter.stripe_webhook_secret.value
+
+      # Live browsing (backend/live.go). LIVE_SECRET is the same value as the
+      # Worker's LIVE_SECRET secret.
+      LIVE_SECRET               = data.aws_ssm_parameter.live_secret.value
+      LIVE_RELAY_URL            = var.live_relay_url
+      LIVE_SESSIONS_PRO_MONTHLY = var.live_sessions_pro_monthly
     }
   }
 
