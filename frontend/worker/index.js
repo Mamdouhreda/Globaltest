@@ -1,5 +1,6 @@
-// The site is static files, except POST /api/contact: the contact form at
-// /contact. It checks the Turnstile token, then emails the message to the
+// The site is static files, except POST /api/contact (the contact form at
+// /contact) and /api/live/connect (the live browsing relay, worker/live.js).
+// The contact form checks the Turnstile token, then emails the message to the
 // support inbox through Cloudflare Email Routing (the SUPPORT_EMAIL binding in
 // wrangler.jsonc). Only /api/* runs this code (assets.run_worker_first), so
 // every other request is still a free static-asset request.
@@ -9,7 +10,11 @@
 //   CONTACT_TO            the inbox to deliver to. It must be a verified
 //                         destination address under Email Routing, so it's the
 //                         Gmail behind support@, kept out of this public repo.
+//   LIVE_SECRET           signs live browsing tokens; the backend has the same
 import { EmailMessage } from 'cloudflare:email';
+import { liveConnect } from './live.js';
+
+export { LiveSession } from './live.js';
 
 const FROM = 'contact@testglobally.com';
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
@@ -30,6 +35,7 @@ export default {
       if (request.method !== 'POST') return reply(405, { error: 'Use POST.' });
       return contact(request, env);
     }
+    if (pathname === '/api/live/connect') return liveConnect(request, env);
     return env.ASSETS.fetch(request);
   },
 };

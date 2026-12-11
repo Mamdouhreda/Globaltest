@@ -5,12 +5,15 @@ package main
 // screen changes; each one goes to the viewer over a websocket, and the
 // viewer's clicks, keys and scrolling come back and are replayed in Chromium.
 //
-// Proof of concept: browser-tester serves the websocket itself on LIVE_ADDR.
-// In production it would dial out to a relay instead, so the task needs no
-// open port. All of Chromium's traffic still goes through the proxy in
-// proxy.go, and every URL the visitor opens passes checkTargetURL.
+// With LIVE_RELAY_URL set (production), browser-tester dials out to the
+// relay on testglobally.com (frontend/worker/live.js) with LIVE_TOKEN, and
+// the viewer connects there too, so the task needs no open port. Without
+// it (local runs), browser-tester serves the websocket itself on LIVE_ADDR.
+// All of Chromium's traffic still goes through the proxy in proxy.go, and
+// every URL the visitor opens passes checkTargetURL.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -20,6 +23,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"sync"
@@ -162,6 +166,37 @@ type liveMessage struct {
 	data []byte
 }
 
+// liveConn is the websocket to the viewer: either one browser-tester dialed
+// to the relay (client) or one a viewer opened to it directly (server). The
+// two sides frame messages differently.
+type liveConn struct {
+	net.Conn
+	client bool
+}
+
+func (c liveConn) read() ([]byte, ws.OpCode, error) {
+	if c.client {
+		return wsutil.ReadServerData(c.Conn)
+	}
+	return wsutil.ReadClientData(c.Conn)
+}
+
+func (c liveConn) write(op ws.OpCode, data []byte) error {
+	if c.client {
+		return wsutil.WriteClientMessage(c.Conn, op, data)
+	}
+	return wsutil.WriteServerMessage(c.Conn, op, data)
+}
+
+// bufferedConn reads through the bufio.Reader ws.Dial returns when the
+// server sent more than its handshake in the same packet.
+type bufferedConn struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func (c bufferedConn) Read(p []byte) (int, error) { return c.r.Read(p) }
+
 // runLive runs one live session and returns when it ends.
 func runLive(targetURL string) error {
 	started := time.Now()
@@ -221,7 +256,12 @@ func runLive(targetURL string) error {
 		mark("page loaded")
 	}()
 
-	conn, err := waitForViewer(ctx)
+	var conn liveConn
+	if relay := os.Getenv("LIVE_RELAY_URL"); relay != "" {
+		conn, err = dialRelay(ctx, relay, os.Getenv("LIVE_TOKEN"))
+	} else {
+		conn, err = waitForViewer(ctx)
+	}
 	if err != nil {
 		return err
 	}
@@ -231,9 +271,74 @@ func runLive(targetURL string) error {
 	return serveViewer(taskCtx, conn, mark)
 }
 
+// relayKeepalive is how often browser-tester pings the relay while no
+// viewer has joined, so the idle connection isn't dropped.
+const relayKeepalive = 30 * time.Second
+
+// dialRelay connects to the relay and waits for it to say a viewer has
+// joined, for up to liveWaitForViewer.
+func dialRelay(ctx context.Context, relayURL, token string) (liveConn, error) {
+	u, err := url.Parse(relayURL)
+	if err != nil {
+		return liveConn{}, fmt.Errorf("relay URL: %w", err)
+	}
+	q := u.Query()
+	q.Set("token", token)
+	u.RawQuery = q.Encode()
+
+	dialCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	raw, br, _, err := ws.Dial(dialCtx, u.String())
+	cancel()
+	if err != nil {
+		return liveConn{}, fmt.Errorf("connect to relay: %w", err)
+	}
+	conn := liveConn{Conn: raw, client: true}
+	if br != nil {
+		conn.Conn = bufferedConn{Conn: raw, r: br}
+	}
+	log.Printf("live: connected to the relay, waiting for a viewer")
+
+	// Keep the connection alive while waiting. Stopped before returning,
+	// since the session's writer must be the only one writing.
+	stop := make(chan struct{})
+	pinged := make(chan struct{})
+	go func() {
+		defer close(pinged)
+		t := time.NewTicker(relayKeepalive)
+		defer t.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+				if conn.write(ws.OpPing, nil) != nil {
+					return
+				}
+			}
+		}
+	}()
+	defer func() {
+		close(stop)
+		<-pinged
+	}()
+
+	_ = conn.SetReadDeadline(time.Now().Add(liveWaitForViewer))
+	for {
+		data, op, err := conn.read()
+		if err != nil {
+			conn.Close()
+			return liveConn{}, fmt.Errorf("no viewer connected: %w", err)
+		}
+		var in liveInput
+		if op == ws.OpText && json.Unmarshal(data, &in) == nil && in.T == "viewer" {
+			return conn, nil
+		}
+	}
+}
+
 // waitForViewer serves one websocket connection on LIVE_ADDR, checking
 // LIVE_TOKEN when it is set, and returns it.
-func waitForViewer(ctx context.Context) (net.Conn, error) {
+func waitForViewer(ctx context.Context) (liveConn, error) {
 	addr := os.Getenv("LIVE_ADDR")
 	if addr == "" {
 		addr = ":8090"
@@ -242,7 +347,7 @@ func waitForViewer(ctx context.Context) (net.Conn, error) {
 
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		return nil, err
+		return liveConn{}, err
 	}
 	conns := make(chan net.Conn, 1)
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -268,17 +373,17 @@ func waitForViewer(ctx context.Context) (net.Conn, error) {
 		// The upgraded connection is hijacked, so closing the server only
 		// stops new viewers.
 		server.Close()
-		return conn, nil
+		return liveConn{Conn: conn}, nil
 	case <-time.After(liveWaitForViewer):
 		server.Close()
-		return nil, errors.New("no viewer connected")
+		return liveConn{}, errors.New("no viewer connected")
 	case <-ctx.Done():
 		server.Close()
-		return nil, ctx.Err()
+		return liveConn{}, ctx.Err()
 	}
 }
 
-func serveViewer(taskCtx context.Context, conn net.Conn, mark func(string)) error {
+func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) error {
 	sessionCtx, endSession := context.WithTimeout(taskCtx, liveMaxSession)
 	defer endSession()
 	deadline, _ := sessionCtx.Deadline()
@@ -302,7 +407,7 @@ func serveViewer(taskCtx context.Context, conn net.Conn, mark func(string)) erro
 			case <-sessionCtx.Done():
 				return
 			case m := <-outbound.out:
-				if err := wsutil.WriteServerMessage(conn, m.op, m.data); err != nil {
+				if err := conn.write(m.op, m.data); err != nil {
 					writeErr <- err
 					return
 				}
@@ -375,7 +480,7 @@ func serveViewer(taskCtx context.Context, conn net.Conn, mark func(string)) erro
 	go func() {
 		for {
 			_ = conn.SetReadDeadline(time.Now().Add(liveViewerSilence))
-			data, op, err := wsutil.ReadClientData(conn)
+			data, op, err := conn.read()
 			if err != nil {
 				readErr <- err
 				return
@@ -401,8 +506,29 @@ func serveViewer(taskCtx context.Context, conn net.Conn, mark func(string)) erro
 		case in := <-inbound.out:
 			// Pings show the viewer is still there, not that anyone is
 			// using it, so they don't hold off the idle limit.
-			if in.T == "ping" {
+			switch in.T {
+			case "ping":
 				sendJSON(liveStatus{T: "pong", ID: in.ID})
+				continue
+			case "viewer-left":
+				// The relay says the viewer went; they may come back (a
+				// reload). If not, liveViewerSilence ends the session.
+				log.Printf("live: viewer left the relay")
+				continue
+			case "viewer":
+				// A viewer (re)joined through the relay: it has no picture
+				// yet, and the screen may not change for a while.
+				log.Printf("live: viewer joined the relay")
+				frameMu.Lock()
+				frame := lastFrame
+				frameMu.Unlock()
+				if frame != nil {
+					outbound.push(liveMessage{op: ws.OpBinary, data: frame})
+				}
+				var now string
+				_ = chromedp.Run(taskCtx, chromedp.Location(&now))
+				sendJSON(liveStatus{T: "status", URL: now, Width: liveWidth, Height: liveHeight, Remaining: int(time.Until(deadline).Seconds())})
+				idle.Reset(liveIdle)
 				continue
 			}
 			idle.Reset(liveIdle)
@@ -430,7 +556,7 @@ func serveViewer(taskCtx context.Context, conn net.Conn, mark func(string)) erro
 
 	// Tell the viewer why, straight away rather than through the delay line.
 	data, _ := json.Marshal(liveStatus{T: "end", Message: reason})
-	_ = wsutil.WriteServerMessage(conn, ws.OpText, data)
+	_ = conn.write(ws.OpText, data)
 	return nil
 }
 

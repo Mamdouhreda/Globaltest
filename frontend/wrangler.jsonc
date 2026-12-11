@@ -19,6 +19,17 @@
   // Sends contact-form messages through Email Routing. It can only deliver to
   // a verified destination address; which one is the CONTACT_TO secret.
   "send_email": [{ "name": "SUPPORT_EMAIL" }],
+  // Live browsing: one Durable Object per session relays the screen and the
+  // visitor's input between the Fargate browser and the visitor's page
+  // (worker/live.js). LIVE_SECRET is a secret, not set here.
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE_SESSION", "class_name": "LiveSession" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSession"] }],
+  "vars": {
+    // Pages allowed to open a session's viewer end.
+    "LIVE_VIEWER_ORIGINS": "https://testglobally.com"
+  },
   "observability": { "enabled": true },
   // www.testglobally.com redirects here through a Redirect Rule in the
   // Cloudflare dashboard (see README.md).
