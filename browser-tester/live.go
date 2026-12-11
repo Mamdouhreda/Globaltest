@@ -26,6 +26,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -55,6 +56,12 @@ const (
 	// several MB a second; the cap keeps a session to a few hundred KB a
 	// second without making scrolling feel stuck.
 	liveMaxFPS = 15
+	// liveIdleFPS is the cap once the visitor has done nothing for
+	// liveQuiet: a page that keeps animating (a carousel, a moving
+	// background) would otherwise stream at the full rate while nobody
+	// looks closely, at about 1 MB a second.
+	liveIdleFPS = 3
+	liveQuiet   = 5 * time.Second
 	// liveViewerSilence is how long the viewer may send nothing at all
 	// (it pings every second) before it counts as gone: a closed laptop or
 	// a lost connection doesn't always close the websocket.
@@ -94,6 +101,9 @@ type liveInput struct {
 	// nav: back, forward, reload or go (with URL)
 	Action string `json:"action"`
 	URL    string `json:"url"`
+
+	// text: what a phone keyboard typed
+	Text string `json:"text"`
 
 	// ping
 	ID float64 `json:"id"`
@@ -208,8 +218,12 @@ func runLive(targetURL string) error {
 	if err := checkTargetURL(ctx, targetURL); err != nil {
 		return err
 	}
+	filter := newSiteFilter()
+	if err := checkLiveURL(ctx, filter, targetURL); err != nil {
+		return err
+	}
 
-	proxyAddr, stopProxy, err := startPublicProxy()
+	proxyAddr, stopProxy, err := startPublicProxy(filter.dial)
 	if err != nil {
 		return fmt.Errorf("start proxy: %w", err)
 	}
@@ -268,7 +282,18 @@ func runLive(targetURL string) error {
 	defer conn.Close()
 	mark("viewer connected")
 
-	return serveViewer(taskCtx, conn, mark)
+	return serveViewer(taskCtx, conn, filter, mark)
+}
+
+// checkLiveURL refuses a URL the visitor typed whose site the filter blocks,
+// with a message the viewer can show. A link to one fails in the browser
+// itself, at the proxy.
+func checkLiveURL(ctx context.Context, filter *siteFilter, rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return err
+	}
+	return filter.check(ctx, u.Hostname())
 }
 
 // relayKeepalive is how often browser-tester pings the relay while no
@@ -383,7 +408,7 @@ func waitForViewer(ctx context.Context) (liveConn, error) {
 	}
 }
 
-func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) error {
+func serveViewer(taskCtx context.Context, conn liveConn, filter *siteFilter, mark func(string)) error {
 	sessionCtx, endSession := context.WithTimeout(taskCtx, liveMaxSession)
 	defer endSession()
 	deadline, _ := sessionCtx.Deadline()
@@ -430,7 +455,10 @@ func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) erro
 		frameMu    sync.Mutex
 		lastFrame  []byte
 		nextAck    time.Time
+		lastInput  atomic.Int64 // UnixNano of the visitor's last action
 	)
+	// The first page shows at the full rate.
+	lastInput.Store(time.Now().UnixNano())
 	chromedp.ListenTarget(taskCtx, func(ev any) {
 		switch e := ev.(type) {
 		case *page.EventScreencastFrame:
@@ -441,7 +469,11 @@ func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) erro
 				lastFrame = data
 			}
 			wait := time.Until(nextAck)
-			nextAck = time.Now().Add(max(wait, 0) + time.Second/liveMaxFPS)
+			fps := liveMaxFPS
+			if time.Since(time.Unix(0, lastInput.Load())) > liveQuiet {
+				fps = liveIdleFPS
+			}
+			nextAck = time.Now().Add(max(wait, 0) + time.Second/time.Duration(fps))
 			frameMu.Unlock()
 			if err == nil && !same && outbound.push(liveMessage{op: ws.OpBinary, data: data}) {
 				frames.Add(1)
@@ -456,9 +488,17 @@ func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) erro
 				_ = page.ScreencastFrameAck(e.SessionID).Do(cdp.WithExecutor(taskCtx, c.Target))
 			}()
 		case *page.EventFrameNavigated:
-			if e.Frame != nil && e.Frame.ParentID == "" {
-				sendJSON(liveStatus{T: "status", URL: e.Frame.URL, Remaining: int(time.Until(deadline).Seconds())})
+			if e.Frame == nil || e.Frame.ParentID != "" {
+				break
 			}
+			// A page that failed to load (a blocked site, a dead address)
+			// shows Chromium's error page, which this Chromium draws blank:
+			// say so instead, and keep the address bar on what was asked for.
+			if strings.HasPrefix(e.Frame.URL, "chrome-error:") {
+				sendJSON(liveStatus{T: "error", Message: "page could not be opened: " + e.Frame.UnreachableURL})
+				break
+			}
+			sendJSON(liveStatus{T: "status", URL: e.Frame.URL, Remaining: int(time.Until(deadline).Seconds())})
 		}
 	})
 
@@ -529,10 +569,12 @@ func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) erro
 				_ = chromedp.Run(taskCtx, chromedp.Location(&now))
 				sendJSON(liveStatus{T: "status", URL: now, Width: liveWidth, Height: liveHeight, Remaining: int(time.Until(deadline).Seconds())})
 				idle.Reset(liveIdle)
+				lastInput.Store(time.Now().UnixNano())
 				continue
 			}
 			idle.Reset(liveIdle)
-			if err := replayInput(taskCtx, in); err != nil {
+			lastInput.Store(time.Now().UnixNano())
+			if err := replayInput(taskCtx, filter, in); err != nil {
 				log.Printf("live: %s: %v", in.T, err)
 				sendJSON(liveStatus{T: "error", Message: err.Error()})
 			}
@@ -561,7 +603,7 @@ func serveViewer(taskCtx context.Context, conn liveConn, mark func(string)) erro
 }
 
 // replayInput performs one viewer action in the browser.
-func replayInput(ctx context.Context, in liveInput) error {
+func replayInput(ctx context.Context, filter *siteFilter, in liveInput) error {
 	switch in.T {
 	case "mouse":
 		var t input.MouseType
@@ -601,6 +643,13 @@ func replayInput(ctx context.Context, in liveInput) error {
 		return chromedp.Run(ctx, input.DispatchMouseEvent(input.MouseWheel, in.X, in.Y).
 			WithDeltaX(in.DX).WithDeltaY(in.DY))
 
+	case "text":
+		// Typed on a phone's keyboard, which reports text rather than keys.
+		if in.Text == "" {
+			return nil
+		}
+		return chromedp.Run(ctx, input.InsertText(in.Text))
+
 	case "key":
 		return chromedp.Run(ctx, keyEvent(in))
 
@@ -614,6 +663,9 @@ func replayInput(ctx context.Context, in liveInput) error {
 			return chromedp.Run(ctx, chromedp.Reload())
 		case "go":
 			if err := checkTargetURL(ctx, in.URL); err != nil {
+				return err
+			}
+			if err := checkLiveURL(ctx, filter, in.URL); err != nil {
 				return err
 			}
 			// Don't wait for the load: the visitor watches it happen.

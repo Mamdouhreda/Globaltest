@@ -21,7 +21,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -44,15 +46,18 @@ const (
 	statLiveStarted  = "live_started"
 	statLiveProOnly  = "live_pro_only"
 	statLiveLimitHit = "live_limit_hit"
+	// Refused: an adult or malware site (familyBlocked).
+	statLiveBlockedSite = "live_blocked_site"
 )
 
 const (
-	liveProOnlyMessage  = "Live browsing is part of Pro. See testglobally.com/pricing."
-	liveLimitMessage    = "You've used this month's live sessions. They reset when your plan renews."
-	liveBusyMessage     = "You already have a live session open. Close it before starting another."
-	liveStartFailed     = "Couldn't start the live browser. Try again in a moment."
-	liveUnavailable     = "Live browsing isn't available right now."
-	liveNotFoundMessage = "That live session has already ended."
+	liveProOnlyMessage     = "Live browsing is part of Pro. See testglobally.com/pricing."
+	liveLimitMessage       = "You've used this month's live sessions. They reset when your plan renews."
+	liveBusyMessage        = "You already have a live session open. Close it before starting another."
+	liveStartFailed        = "Couldn't start the live browser. Try again in a moment."
+	liveUnavailable        = "Live browsing isn't available right now."
+	liveNotFoundMessage    = "That live session has already ended."
+	liveBlockedSiteMessage = "This site can't be opened in live browsing."
 )
 
 // liveSessionID matches the IDs receiveLiveStart makes (newTestID).
@@ -122,6 +127,11 @@ func receiveLiveStart(w http.ResponseWriter, r *http.Request) {
 
 	if err := checkPublicHost(ctx, target.Hostname()); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if familyBlocked(ctx, target.Hostname()) {
+		countEvent(ctx, statLiveBlockedSite)
+		http.Error(w, liveBlockedSiteMessage, http.StatusForbidden)
 		return
 	}
 
@@ -413,4 +423,35 @@ func mintLiveToken(secret, sessionID, role string, expires time.Time) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(body))
 	return body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// familyBlocked asks Cloudflare's family resolver (1.1.1.3), which answers
+// 0.0.0.0 for adult and malware sites. browser-tester checks every site the
+// live browser opens the same way (browser-tester/filter.go); this refuses
+// one up front, before a browser is started for it. A lookup that fails lets
+// the site through to that check.
+func familyBlocked(ctx context.Context, host string) bool {
+	if _, err := netip.ParseAddr(host); err == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	addrs, err := familyResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return false
+	}
+	for _, addr := range addrs {
+		if addr.Unmap().IsUnspecified() {
+			return true
+		}
+	}
+	return false
+}
+
+var familyResolver = &net.Resolver{
+	PreferGo: true,
+	Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, network, "1.1.1.3:53")
+	},
 }

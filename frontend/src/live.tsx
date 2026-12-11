@@ -38,7 +38,14 @@ export function LiveButton({ region, site, screenshot }: { region: LiveRegion; s
   return (
     <>
       <p className="live-note">
-        <button type="button" onClick={() => setOpen(true)} className="live-note-button">
+        <button
+          type="button"
+          onClick={() => {
+            countEvent('live_click');
+            setOpen(true);
+          }}
+          className="live-note-button"
+        >
           <span className="live-dot" aria-hidden />
           Browse it live from {region.label}
         </button>
@@ -283,6 +290,7 @@ function LiveDialog({
               className="live-address"
             />
           </form>
+          {TOUCH && <PhoneKeyboard onInput={sendInput} />}
           {delay !== null && !editing && (
             <span className="hidden text-xs tabular-nums text-slate-500 sm:inline" title="How long a click takes to reach the browser and back">
               {delay} ms
@@ -333,7 +341,8 @@ function LiveDialog({
                       Get Pro, $9/month
                     </a>
                   ) : (
-                    !phase.message.includes("this month's") && (
+                    !phase.message.includes("this month's") &&
+                    !phase.message.includes("can't be opened") && (
                       <button type="button" onClick={() => setAttempt((n) => n + 1)} className="retry-button">
                         Try again
                       </button>
@@ -450,6 +459,49 @@ function LiveScreen({
   );
 }
 
+// Phones and tablets: the screen is a picture, so tapping it can't open the
+// keyboard. This button focuses a hidden field instead, and what's typed
+// there goes to the browser as text. The field always holds one space, so
+// a Backspace with nothing typed still shows up, as the space going.
+const TOUCH = window.matchMedia('(pointer: coarse)').matches;
+
+function PhoneKeyboard({ onInput }: { onInput: (message: object) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  const key = (name: string, code: number) => {
+    onInput({ t: 'key', type: 'down', key: name, code: name, keyCode: code });
+    onInput({ t: 'key', type: 'up', key: name, code: name, keyCode: code });
+  };
+  return (
+    <>
+      <button type="button" className="icon-button" aria-label="Type" onClick={() => field.current?.focus()}>
+        ⌨
+      </button>
+      <input
+        ref={field}
+        defaultValue=" "
+        autoCapitalize="off"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label="Type into the live page"
+        className="live-keys"
+        onChange={(event) => {
+          const value = event.target.value;
+          if (value === '') key('Backspace', 8);
+          else if (value.length > 1) onInput({ t: 'text', text: value.slice(1) });
+          event.target.value = ' ';
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            key('Enter', 13);
+          }
+        }}
+      />
+    </>
+  );
+}
+
 function send(ws: WebSocket, message: object) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
 }
@@ -479,6 +531,7 @@ function describeEnd(reason: string | undefined): string {
 }
 
 function describeLiveError(error: string): string {
+  if (error.includes("can't be opened in live browsing")) return "This site can't be opened in live browsing.";
   if (error.includes('not a public internet address')) return 'Only public websites can be opened.';
   if (/ERR_NAME_NOT_RESOLVED|no such host/.test(error)) return "That address doesn't exist. Check the spelling.";
   if (error.includes('not an http or https address')) return 'Enter a web address, like example.com.';

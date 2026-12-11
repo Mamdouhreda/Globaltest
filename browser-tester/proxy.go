@@ -84,8 +84,9 @@ func checkTargetURL(ctx context.Context, siteURL string) error {
 }
 
 // startPublicProxy starts the proxy on a loopback port and returns its
-// address, and a function that stops it.
-func startPublicProxy() (string, func(), error) {
+// address, and a function that stops it. Every connection goes through dial:
+// publicDialer.DialContext for tests, a siteFilter's dial for live browsing.
+func startPublicProxy(dial func(ctx context.Context, network, address string) (net.Conn, error)) (string, func(), error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", nil, err
@@ -96,7 +97,7 @@ func startPublicProxy() (string, func(), error) {
 		// X-Forwarded-For, so sites don't see a proxy.
 		Rewrite: func(*httputil.ProxyRequest) {},
 		Transport: &http.Transport{
-			DialContext:       publicDialer.DialContext,
+			DialContext:       dial,
 			ForceAttemptHTTP2: true,
 		},
 		ErrorHandler: dropConnection,
@@ -105,7 +106,7 @@ func startPublicProxy() (string, func(), error) {
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodConnect:
-			tunnel(w, r)
+			tunnel(w, r, dial)
 		case r.URL.IsAbs():
 			forward.ServeHTTP(w, r)
 		default:
@@ -120,8 +121,8 @@ func startPublicProxy() (string, func(), error) {
 // tunnel handles CONNECT, which Chromium uses for https and WebSockets. A
 // failed connection answers 502, which Chromium reports as
 // ERR_TUNNEL_CONNECTION_FAILED.
-func tunnel(w http.ResponseWriter, r *http.Request) {
-	upstream, err := publicDialer.DialContext(r.Context(), "tcp", r.Host)
+func tunnel(w http.ResponseWriter, r *http.Request, dial func(ctx context.Context, network, address string) (net.Conn, error)) {
+	upstream, err := dial(r.Context(), "tcp", r.Host)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return

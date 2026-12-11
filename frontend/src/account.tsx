@@ -16,7 +16,7 @@ export type Plan = 'free' | 'pro';
 // navigates away, never holds the page up, and its failures are ignored, so
 // counting can't get in the way. text/plain keeps it a simple request, with
 // no CORS preflight.
-export function countEvent(name: 'pricing_click' | 'get_pro_click'): void {
+export function countEvent(name: 'pricing_click' | 'get_pro_click' | 'live_click'): void {
   try {
     navigator.sendBeacon(`${API_URL}/event`, new Blob([JSON.stringify({ name })], { type: 'text/plain' }));
   } catch {

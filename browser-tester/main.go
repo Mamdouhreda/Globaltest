@@ -154,7 +154,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		return captureResult{}, err
 	}
 
-	proxyAddr, stopProxy, err := startPublicProxy()
+	proxyAddr, stopProxy, err := startPublicProxy(publicDialer.DialContext)
 	if err != nil {
 		return captureResult{}, fmt.Errorf("start proxy: %w", err)
 	}

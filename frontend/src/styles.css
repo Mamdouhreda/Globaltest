@@ -1352,6 +1352,16 @@
     text-align: center;
     box-shadow: 0 12px 40px rgb(15 23 42 / 0.3);
   }
+  /* The hidden field the phone keyboard types into */
+  .live-keys {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    font-size: 16px; /* below 16px, iOS zooms the page on focus */
+  }
   .live-notice {
     padding: 8px 14px;
     font-size: 13px;

@@ -51,6 +51,8 @@ var browserStats = map[string]bool{
 	"pricing_click": true,
 	// The pricing page's "Get Pro" button was pressed.
 	"get_pro_click": true,
+	// A "Browse it live" link under a result was clicked.
+	"live_click": true,
 }
 
 const (
