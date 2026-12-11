@@ -64,7 +64,7 @@ export function LiveButton({ region, site, screenshot }: { region: LiveRegion; s
   );
 }
 
-function LiveDialog({
+export function LiveDialog({
   region,
   site,
   screenshot,

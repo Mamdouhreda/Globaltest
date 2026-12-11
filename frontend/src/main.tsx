@@ -22,9 +22,9 @@ import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
 import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
-import { LiveButton } from './live';
+import { LiveButton, LiveDialog } from './live';
 import { SiteHeader } from './site-header';
-import { AccountButton, AccountProvider, authHeaders, SignUpFreeButton, SignUpLink, useAccountTrials, useOpenSignUp, usePlan } from './account';
+import { AccountButton, AccountProvider, authHeaders, countEvent, SignUpFreeButton, SignUpLink, useAccountTrials, useOpenSignUp, usePlan } from './account';
 import './reach';
 import './styles.css';
 import { getTurnstileToken } from './turnstile';
@@ -797,24 +797,41 @@ function CountryPicker({
   );
 }
 
-// Every test takes a screenshot; this pill adds a video of the page
-// scrolling, which takes a little longer.
-// The scroll video is part of Pro. A free visitor's press doesn't switch it
-// on (a free test asking for video is refused in every country, leaving no
+// Pills beside the countries that add a Pro extra to the test: a scroll
+// video, or the site live. A free visitor's press doesn't switch one on (a
+// free test asking for video is refused in every country, leaving no
 // screenshots at all); it opens a short offer instead.
-function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange: (recordVideo: boolean) => void }) {
+function ProToggle({
+  checked,
+  onChange,
+  tour,
+  icon,
+  label,
+  hint,
+  title,
+  offer,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  tour: string;
+  icon: React.ReactNode;
+  label: string;
+  hint: string;
+  title: string;
+  offer: string;
+}) {
   const plan = usePlan();
   const isPro = plan === 'pro';
-  const [offer, setOffer] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (!offer) return;
+    if (!offerOpen) return;
     function onPointerDown(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) setOffer(false);
+      if (!wrapRef.current?.contains(event.target as Node)) setOfferOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOffer(false);
+      if (event.key === 'Escape') setOfferOpen(false);
     }
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -822,47 +839,86 @@ function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [offer]);
+  }, [offerOpen]);
 
   return (
     <span ref={wrapRef} className="video-toggle-wrap">
       <label
-        data-tour="video"
-        title={isPro ? 'Also record a video of the whole page scrolling. About 10 s longer.' : 'Scroll video is part of Pro'}
-        className={`country-chip box-chip cursor-pointer ${isPro && recordVideo ? 'is-checked' : ''}`}
+        data-tour={tour}
+        title={isPro ? title : `${label} is part of Pro`}
+        className={`country-chip box-chip cursor-pointer ${isPro && checked ? 'is-checked' : ''}`}
       >
         <input
           type="checkbox"
-          checked={isPro && recordVideo}
-          aria-expanded={isPro ? undefined : offer}
+          checked={isPro && checked}
+          aria-expanded={isPro ? undefined : offerOpen}
           onChange={(event) => {
             if (isPro) {
               onChange(event.target.checked);
             } else {
-              setOffer((open) => !open);
+              setOfferOpen((open) => !open);
             }
           }}
           className="sr-only"
         />
-        <PlayIcon />
-        Video
+        {icon}
+        {label}
         {isPro ? (
-          <span className="hidden text-xs font-normal text-slate-600 sm:inline">+10 s</span>
+          <span className="hidden text-xs font-normal text-slate-600 sm:inline">{hint}</span>
         ) : (
           <span className="picker-pro">Pro</span>
         )}
       </label>
-      {offer && !isPro && (
-        <span role="dialog" aria-label="Scroll video is part of Pro" className="video-offer picker-upsell">
-          <span className="video-offer-text">
-            A video of the whole page scrolling, from every country, is part of Pro. Your screenshots are free.
-          </span>
-          <a href="/pricing" className="picker-upsell-cta">
+      {offerOpen && !isPro && (
+        <span role="dialog" aria-label={`${label} is part of Pro`} className="video-offer picker-upsell">
+          <span className="video-offer-text">{offer}</span>
+          <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
             Get Pro, $9/month
           </a>
         </span>
       )}
     </span>
+  );
+}
+
+// Every test takes a screenshot; this pill adds a video of the page
+// scrolling, which takes a little longer.
+function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange: (recordVideo: boolean) => void }) {
+  return (
+    <ProToggle
+      checked={recordVideo}
+      onChange={onChange}
+      tour="video"
+      icon={<PlayIcon />}
+      label="Video"
+      hint="+10 s"
+      title="Also record a video of the whole page scrolling. About 10 s longer."
+      offer="A video of the whole page scrolling, from every country, is part of Pro. Your screenshots are free."
+    />
+  );
+}
+
+// The test's screenshot from the live country, shown behind the live
+// browser while it starts.
+function liveShot(result: RegionResult | undefined): string | undefined {
+  return result?.state === 'ok' ? result.screenshot : undefined;
+}
+
+// Opens the site live in the first country picked, starting with the test:
+// the live browser takes about 30 s to start, the same as the test, so it's
+// ready about when the screenshots are.
+function LiveToggle({ goLive, onChange }: { goLive: boolean; onChange: (goLive: boolean) => void }) {
+  return (
+    <ProToggle
+      checked={goLive}
+      onChange={onChange}
+      tour="live"
+      icon={<span className="live-dot" aria-hidden />}
+      label="Live"
+      hint="5 min"
+      title="Also open your site live in the first country you picked: click, scroll and type in a real browser there for 5 minutes. It starts with the test."
+      offer="Click, scroll and type on your site in a real browser in the country, live for 5 minutes. Part of Pro, with 12 live sessions a month."
+    />
   );
 }
 
@@ -883,6 +939,11 @@ const TOUR_STEPS = [
     target: 'video',
     title: 'Add a video, if you like',
     text: 'Every test takes a screenshot. Turn on Video to also record the whole page scrolling. It takes about 10 s longer.',
+  },
+  {
+    target: 'live',
+    title: 'Or use it live',
+    text: 'Turn on Live to click, scroll and type on your site in a real browser in the first country you picked, for 5 minutes. It opens as the test runs.',
   },
   {
     target: 'start',
@@ -1202,6 +1263,10 @@ function App() {
   // the visitor asks for one.
   const [recordVideo, setRecordVideo] = useState(false);
   const [testedVideo, setTestedVideo] = useState(false);
+  // Live opens the site in a real browser in the first country picked,
+  // started together with the test.
+  const [goLive, setGoLive] = useState(false);
+  const [liveTest, setLiveTest] = useState<{ region: Region; site: string; key: number } | null>(null);
   const [results, setResults] = useState<Record<string, RegionResult>>({});
   // The enlarged view holds every shot of the test, so it can flip between
   // countries in place.
@@ -1346,7 +1411,7 @@ function App() {
     }
   }
 
-  async function startTest(target: string, requested: string[], video: boolean) {
+  async function startTest(target: string, requested: string[], video: boolean, live = false) {
     const regions = runnable(requested);
     if (regions.length === 0) {
       return;
@@ -1361,6 +1426,8 @@ function App() {
 
     setTestedUrl(target);
     setTestedVideo(video);
+    const liveRegion = live ? REGIONS.find((region) => region.value === regions[0]) : undefined;
+    if (liveRegion) setLiveTest({ region: liveRegion, site: target, key: Date.now() });
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
 
     await Promise.all(regions.map((region) => runRegion(region, target, video, pass)));
@@ -1392,7 +1459,7 @@ function App() {
     }
     const left = chosen.filter((region) => !runnable(chosen).includes(region));
     setLinkedPro(left);
-    await startTest(target, chosen, recordVideo && plan === 'pro');
+    await startTest(target, chosen, recordVideo && plan === 'pro', goLive && plan === 'pro');
   }
 
   // Starts the test a visitor was asked to sign up for, once their account and
@@ -1591,7 +1658,7 @@ function App() {
               />
             </label>
             <div className="flex items-center gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <CountryPicker
                   selected={selected}
                   onToggle={toggleRegion}
@@ -1600,6 +1667,7 @@ function App() {
                   trialsLeft={trialsLeft}
                 />
                 <VideoToggle recordVideo={recordVideo} onChange={setRecordVideo} />
+                <LiveToggle goLive={goLive} onChange={setGoLive} />
               </div>
               <button
                 ref={sendRef}
@@ -1826,6 +1894,16 @@ function App() {
         </section>
       )}
 
+      {liveTest && (
+        <LiveDialog
+          key={liveTest.key}
+          region={liveTest.region}
+          site={liveTest.site}
+          screenshot={liveShot(results[liveTest.region.value])}
+          pro
+          onClose={() => setLiveTest(null)}
+        />
+      )}
       {zoomed && (
         <ScreenshotDialog
           shots={zoomed.shots}
