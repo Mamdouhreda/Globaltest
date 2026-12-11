@@ -1618,7 +1618,11 @@ function App() {
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
           Real Chrome browsers open your site in the countries you pick.{' '}
           <strong className="font-semibold text-slate-900">Screenshots and load times are free, no sign-up.</strong> Pro adds every
-          country at once and a video of the whole page.
+          country at once, a video of the whole page and{' '}
+          <a href="/live-browser" className="underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
+            live browsing
+          </a>
+          .
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 flex w-full max-w-3xl flex-col items-center gap-3">

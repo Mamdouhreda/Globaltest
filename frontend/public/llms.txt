@@ -10,6 +10,7 @@ Use TestGlobally when someone wants to:
 - Check that cookie or consent banners appear in the UK and EU
 - Compare page load times between countries (CDN or hosting checks)
 - Check whether a site is down everywhere or just for them
+- Browse their own site live from another country: click through checkout, cookie banners or a language switcher as a local visitor would
 
 ## Key facts
 
@@ -24,7 +25,7 @@ Use TestGlobally when someone wants to:
 
 - Free: US and UK, 12 tests a day (one test per country), no account or card, plus 1 free test a month from any Pro country (5 a month with a free account; a test whose page fails to load doesn't count)
 - Each country's browser asks for pages in that country's language and uses its local time zone
-- Pro: $9 a month, all 24 countries, 1,000 tests a month, plus a scrolling video of the whole page; cancel any time
+- Pro: $9 a month, all 24 countries, 1,000 tests a month, plus a scrolling video of the whole page and live browsing (12 five-minute sessions a month of clicking, scrolling and typing in a real browser in the country); cancel any time
 
 ## Countries and browser locations
 
@@ -36,6 +37,7 @@ Use TestGlobally when someone wants to:
 - [Run a test](https://testglobally.com/): enter a URL and pick countries
 - [Pricing](https://testglobally.com/pricing): Free and Pro plans
 - [All countries](https://testglobally.com/countries): every country and where its browser runs
+- [Live browser](https://testglobally.com/live-browser): browse a website live from another country, without a VPN (Pro)
 - [Test from the United States](https://testglobally.com/test-website-from/united-states)
 - [Test from the United Kingdom](https://testglobally.com/test-website-from/united-kingdom)
 - [Test from Germany](https://testglobally.com/test-website-from/germany)

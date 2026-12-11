@@ -45,6 +45,7 @@ export default defineConfig({
         contact: resolve(__dirname, 'contact.html'),
         account: resolve(__dirname, 'account.html'),
         countries: resolve(__dirname, 'countries.html'),
+        liveBrowser: resolve(__dirname, 'live-browser.html'),
         ...countryPages,
       },
     },

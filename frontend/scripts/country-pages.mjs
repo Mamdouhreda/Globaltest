@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://testglobally.com';
-const UPDATED = '2026-11-30';
+const UPDATED = '2026-12-11';
 
 const COUNTRIES = [
   {
@@ -476,6 +476,7 @@ function footer() {
               <li><a href="/">Test a website</a></li>
               <li><a href="/#how-it-works">How it works</a></li>
               <li><a href="/pricing">Pricing</a></li>
+              <li><a href="/live-browser">Live browser</a></li>
               <li><a href="/#faq">FAQ</a></li>
             </ul>
           </nav>
@@ -542,6 +543,10 @@ function countryPage(c) {
       `Yes. Like a typical visitor's browser there, the browser in ${c.city} asks for pages in ${browserLanguage(c.value)} first and keeps local time, so your site picks its version for ${c.name} whether it goes by the visitor's location or by the browser's language.`,
     ],
     [
+      `Can I click around my site from ${c.short}?`,
+      `Yes, with Pro. The live browser opens your site in ${c.city} and you click, scroll and type in it for 5 minutes, as a visitor in ${c.name} would. Pro includes 12 live sessions a month.`,
+    ],
+    [
       `Is this a VPN?`,
       `No. You don't install anything or change your connection. The browser runs in ${c.city}, and you see its screenshot and timing in your own browser.`,
     ],
@@ -603,6 +608,11 @@ ${c.checks.map(([h, p]) => `        <h3>${esc(h)}</h3>\n        <p>${esc(p)}</p>
           <li>A fresh Chrome browser starts in ${c.city}, opens your page and waits for it to finish loading.</li>
           <li>You get a full screenshot and the load time${c.pro ? ', and a video of the page scrolling' : ''}, usually in under a minute. Put several countries side by side to spot the differences.</li>
         </ol>
+        <p>
+          With <a href="/pricing">Pro</a> you can also <a href="/live-browser">browse your site live from ${c.title}</a>:
+          click, scroll and type in the browser in ${c.city} for 5 minutes, to try checkout, cookie banners or the
+          language switcher the way a visitor in ${c.name} would.
+        </p>
 
         <h2>Questions about testing from ${c.title}</h2>
 ${faqs.map(([q, a]) => `        <h3>${esc(q)}</h3>\n        <p>${esc(a)}</p>`).join('\n')}

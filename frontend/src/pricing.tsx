@@ -37,7 +37,7 @@ const PLANS: Plan[] = [
   },
   {
     name: 'Pro',
-    tagline: 'Every country, plus video.',
+    tagline: 'Every country, plus video and live browsing.',
     monthly: 9,
     note: 'Founding price, yours for as long as you stay',
     cta: 'Get Pro',
@@ -46,7 +46,7 @@ const PLANS: Plan[] = [
       'Every country we run, and each new one we add',
       '1,000 tests a month (1 test = 1 country)',
       'Scrolling video of the whole page',
-      'Live browsing in the country: click around your site, 12 sessions a month',
+      'Live browser in the country: click, scroll and type on your site, 12 sessions a month',
       'Screenshot and load time',
     ],
   },
@@ -179,7 +179,7 @@ function Pricing() {
           Try the US and UK free. Pay only when you want the rest.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
-          Test your site from the US and UK for free. Pro unlocks 22 more countries and a scrolling video.
+          Test your site from the US and UK for free. Pro unlocks 22 more countries, a scrolling video and live browsing.
         </p>
       </div>
 
