@@ -550,6 +550,12 @@ func serveViewer(taskCtx context.Context, conn liveConn, filter *siteFilter, mar
 			case "ping":
 				sendJSON(liveStatus{T: "pong", ID: in.ID})
 				continue
+			case "hold":
+				// The visitor hid the live window to look at something else
+				// on our page: the session stays for its time limit, at the
+				// idle frame rate.
+				idle.Reset(liveIdle)
+				continue
 			case "viewer-left":
 				// The relay says the viewer went; they may come back (a
 				// reload). If not, liveViewerSilence ends the session.

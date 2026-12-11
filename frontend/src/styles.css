@@ -1352,6 +1352,26 @@
     text-align: center;
     box-shadow: 0 12px 40px rgb(15 23 42 / 0.3);
   }
+  /* A live session carrying on behind the page */
+  .live-away {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    z-index: 60;
+    display: flex;
+    max-width: calc(100vw - 24px);
+    align-items: center;
+    gap: 10px;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: #fff;
+    padding: 8px 8px 8px 16px;
+    box-shadow: 0 10px 30px rgb(15 23 42 / 0.2);
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    white-space: nowrap;
+  }
   /* The hidden field the phone keyboard types into */
   .live-keys {
     position: absolute;

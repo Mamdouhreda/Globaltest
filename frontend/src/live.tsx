@@ -30,6 +30,27 @@ type Phase =
 
 type Session = { sessionId: string; viewerUrl: string; expiresAt: number };
 
+// The open live session, in its window or carrying on behind the page. Pro
+// has one at a time, so a second "Browse it live" brings this one back rather
+// than starting (and counting) another, and a new test with Live on ends it
+// first.
+let openLive: { reopen: () => void; end: () => void } | null = null;
+// A stop still on its way: the next start waits for it, so the backend has
+// freed the visitor's one session by then.
+let stopping: Promise<void> = Promise.resolve();
+
+// Brings back the live session that's open, if there is one.
+export function reopenLiveSession(): boolean {
+  if (!openLive) return false;
+  openLive.reopen();
+  return true;
+}
+
+// Ends the live session that's open, if there is one.
+export function endLiveSession() {
+  openLive?.end();
+}
+
 // "Browse live" under a result: opens the live browser for Pro, and for
 // everyone else says what it is and offers Pro.
 export function LiveButton({ region, site, screenshot }: { region: LiveRegion; site: string; screenshot?: string }) {
@@ -42,7 +63,7 @@ export function LiveButton({ region, site, screenshot }: { region: LiveRegion; s
           type="button"
           onClick={() => {
             countEvent('live_click');
-            setOpen(true);
+            if (!reopenLiveSession()) setOpen(true);
           }}
           className="live-note-button"
         >
@@ -86,7 +107,16 @@ export function LiveDialog({
   const [delay, setDelay] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const now = useTicker(phase.kind === 'starting' || phase.kind === 'live');
+  const running = phase.kind === 'starting' || phase.kind === 'live';
+  const now = useTicker(running);
+  // Closing the window (Escape, or the browser's own close gesture) doesn't
+  // end a running session: it carries on behind the page until it's brought
+  // back or ended. Only End session ends it.
+  const [away, setAway] = useState(false);
+  const awayRef = useRef(false);
+  awayRef.current = away;
+  const ending = useRef(false);
+  const finishRef = useRef<(next: Phase) => void>(undefined);
 
   // The session and its socket live outside React state: input handlers
   // send on the socket directly.
@@ -113,6 +143,7 @@ export function LiveDialog({
       if (state.session) stopSession(state.session.sessionId);
       setPhase(next);
     };
+    finishRef.current = finish;
 
     const connect = () => {
       const session = state.session!;
@@ -122,7 +153,11 @@ export function LiveDialog({
 
       ws.onopen = () => {
         window.clearInterval(pinger);
-        pinger = window.setInterval(() => send(ws, { t: 'ping', id: performance.now() }), PING_MS);
+        pinger = window.setInterval(() => {
+          send(ws, { t: 'ping', id: performance.now() });
+          // Hidden behind the page isn't idle: keep it for its 5 minutes.
+          if (awayRef.current) send(ws, { t: 'hold' });
+        }, PING_MS);
       };
       ws.onmessage = async (event) => {
         if (typeof event.data === 'string') {
@@ -173,6 +208,8 @@ export function LiveDialog({
     // unmount, mount) doesn't start two sessions.
     const begin = window.setTimeout(async () => {
       setPhase({ kind: 'starting', since: Date.now() });
+      await stopping;
+      if (state.over) return;
       let response: Response;
       try {
         response = await fetch(`${API_URL}/live/start`, {
@@ -225,6 +262,33 @@ export function LiveDialog({
     return () => window.removeEventListener('pagehide', leave);
   }, []);
 
+  const reopen = () => {
+    setAway(false);
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  };
+  const endSession = () => {
+    ending.current = true;
+    finishRef.current?.({ kind: 'ended', message: '' });
+    dialogRef.current?.close();
+  };
+
+  useEffect(() => {
+    if (!running) return;
+    const handle = { reopen, end: endSession };
+    openLive = handle;
+    return () => {
+      if (openLive === handle) openLive = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
+
+  // A session that ends while it's behind the page (a minute without input,
+  // or its 5 minutes) just goes.
+  useEffect(() => {
+    if (away && !running) onClose();
+  }, [away, running, onClose]);
+
   const sendInput = (message: object) => {
     if (live.current.ws && !live.current.over) send(live.current.ws, message);
   };
@@ -232,9 +296,28 @@ export function LiveDialog({
   const left = remaining === null ? null : Math.max(0, Math.round((remaining - now) / 1000));
 
   return (
+    <>
+    {away && running && (
+      <div className="live-away" role="status">
+        <span className="live-dot" aria-hidden />
+        <span className="min-w-0 truncate">
+          Live from {region.label}
+          {left !== null && ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`}
+        </span>
+        <button type="button" onClick={reopen} className="picker-upsell-cta">
+          Return
+        </button>
+        <button type="button" onClick={endSession} className="retry-button">
+          End
+        </button>
+      </div>
+    )}
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={() => {
+        if (running && !ending.current) setAway(true);
+        else onClose();
+      }}
       onCancel={(event) => {
         // Escape belongs to the remote page while it has the keyboard.
         if (document.activeElement === canvasRef.current) event.preventDefault();
@@ -252,8 +335,13 @@ export function LiveDialog({
           </span>
         )}
         <span className="flex-1" />
-        <button type="button" onClick={() => dialogRef.current?.close()} className="retry-button">
-          {phase.kind === 'live' || phase.kind === 'starting' ? 'End session' : 'Close'}
+        {running && (
+          <button type="button" onClick={() => dialogRef.current?.close()} className="retry-button" title="Keep the session open behind the page">
+            Hide
+          </button>
+        )}
+        <button type="button" onClick={running ? endSession : () => dialogRef.current?.close()} className="retry-button">
+          {running ? 'End session' : 'Close'}
         </button>
       </header>
 
@@ -356,6 +444,7 @@ export function LiveDialog({
       </div>
       {notice && phase.kind === 'live' && <p className="live-notice">{notice}</p>}
     </dialog>
+    </>
   );
 }
 
@@ -508,7 +597,12 @@ function send(ws: WebSocket, message: object) {
 
 // Ends the session at the backend. keepalive lets it finish as the page
 // closes.
-async function stopSession(sessionId: string) {
+function stopSession(sessionId: string): Promise<void> {
+  stopping = sendStop(sessionId);
+  return stopping;
+}
+
+async function sendStop(sessionId: string) {
   try {
     await fetch(`${API_URL}/live/stop`, {
       method: 'POST',

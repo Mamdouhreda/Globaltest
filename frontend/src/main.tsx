@@ -22,7 +22,7 @@ import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
 import yahooUs from './assets/example-yahoo-us.png';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
-import { LiveButton, LiveDialog } from './live';
+import { endLiveSession, LiveButton, LiveDialog } from './live';
 import { SiteHeader } from './site-header';
 import { AccountButton, AccountProvider, authHeaders, countEvent, SignUpFreeButton, SignUpLink, useAccountTrials, useOpenSignUp, usePlan } from './account';
 import './reach';
@@ -1427,7 +1427,11 @@ function App() {
     setTestedUrl(target);
     setTestedVideo(video);
     const liveRegion = live ? REGIONS.find((region) => region.value === regions[0]) : undefined;
-    if (liveRegion) setLiveTest({ region: liveRegion, site: target, key: Date.now() });
+    if (liveRegion) {
+      // One live session at a time: a new one replaces any still open.
+      endLiveSession();
+      setLiveTest({ region: liveRegion, site: target, key: Date.now() });
+    }
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
 
     await Promise.all(regions.map((region) => runRegion(region, target, video, pass)));
