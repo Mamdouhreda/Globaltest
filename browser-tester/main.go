@@ -59,6 +59,14 @@ func main() {
 		log.Fatal("TARGET_URL environment variable is required")
 	}
 
+	// Live mode keeps the browser open for a visitor to drive: see live.go.
+	if os.Getenv("MODE") == "live" {
+		if err := runLive(targetURL); err != nil {
+			log.Fatalf("live session: %v", err)
+		}
+		return
+	}
+
 	testID := os.Getenv("TEST_ID")
 	if testID == "" {
 		testID = fmt.Sprintf("local-%d", time.Now().UnixNano())
