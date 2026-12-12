@@ -142,6 +142,11 @@ export function SignUpFreeButton({ label = 'Get 5 free tests a month' }: { label
   );
 }
 
+// Whether the visitor is signed in: null while that's loading.
+export function useSignedIn(): boolean | null {
+  return useMe().signedIn;
+}
+
 // The visitor's plan: null while loading, 'free' when signed out.
 export function usePlan(): Plan | null {
   const { signedIn, me } = useMe();

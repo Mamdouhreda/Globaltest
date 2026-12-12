@@ -24,7 +24,18 @@ import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
 import { endLiveSession, LiveButton, LiveDialog } from './live';
 import { SiteHeader } from './site-header';
-import { AccountButton, AccountProvider, authHeaders, countEvent, SignUpFreeButton, SignUpLink, useAccountTrials, useOpenSignUp, usePlan } from './account';
+import {
+  AccountButton,
+  AccountProvider,
+  authHeaders,
+  countEvent,
+  SignUpFreeButton,
+  SignUpLink,
+  useAccountTrials,
+  useOpenSignUp,
+  usePlan,
+  useSignedIn,
+} from './account';
 import './reach';
 import './styles.css';
 import { getTurnstileToken } from './turnstile';
@@ -153,6 +164,11 @@ const ACCOUNT_TRIALS = 5;
 const isProCountry = (value: string) => value !== '' && !FREE_COUNTRIES.has(value);
 // The backend's refusal once a free account's tests are used: "You've used
 // this month's 5 free tests…".
+// The backend's refusal once the day's free US and UK tests are used, by this
+// visitor or, rarely, by everyone: "You've used today's free tests…" or "All
+// of today's free tests have been used…". Retrying can't help until tomorrow,
+// so the card offers Pro instead.
+const isDailyLimitMessage = (message: string) => message.includes("today's free tests");
 const isTrialsGoneMessage = (message: string) => message.includes("this month's") && message.includes('free test');
 // When the month's free tests come back: "1 January".
 function trialsResetDate(): string {
@@ -1572,7 +1588,13 @@ function App() {
   const allFinished = resultRegions.length > 0 && finished === resultRegions.length;
   let summary = `${finished} of ${resultRegions.length} countries finished`;
   if (allFinished) {
-    if (loaded === 0 && blockedCount > 0) {
+    const limitCount = resultRegions.filter((region) => {
+      const result = results[region.value];
+      return result.state === 'error' && isDailyLimitMessage(result.error);
+    }).length;
+    if (loaded === 0 && limitCount > 0) {
+      summary = "You've used today's free tests";
+    } else if (loaded === 0 && blockedCount > 0) {
       summary = "The site's firewall blocked our test browser";
     } else if (loaded === 0) {
       summary = "The site didn't load from any country";
@@ -2136,7 +2158,12 @@ function ResultCard({
             {result.responseTimeMs !== undefined ? formatTime(result.responseTimeMs) : 'Loaded'}
           </span>
         )}
-        {result.state === 'error' && <span className="status bg-rose-100 text-rose-900">Failed</span>}
+        {result.state === 'error' && isDailyLimitMessage(result.error) && (
+          <span className="status bg-amber-100 text-amber-900">Limit reached</span>
+        )}
+        {result.state === 'error' && !isDailyLimitMessage(result.error) && (
+          <span className="status bg-rose-100 text-rose-900">Failed</span>
+        )}
       </header>
       <div className="result-body bg-white/50">
         {result.state === 'running' && <RunningMeter region={region} startedAt={result.startedAt} site={site} />}
@@ -2174,7 +2201,8 @@ function ResultCard({
               No screenshot returned
             </div>
           ))}
-        {result.state === 'error' && (
+        {result.state === 'error' && isDailyLimitMessage(result.error) && <DailyLimitOffer />}
+        {result.state === 'error' && !isDailyLimitMessage(result.error) && (
           <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
             <p className="text-xs font-medium text-rose-800">{result.error}</p>
             {/* A Pro-only country: offer the upgrade instead of a retry that would fail again. */}
@@ -2226,6 +2254,28 @@ function ResultCard({
         </p>
       )}
     </article>
+  );
+}
+
+// In place of a result once the day's free tests are used: when they come
+// back, and the way to keep testing now. A signed-out visitor can also sign
+// up, which gives tests from other countries this month.
+function DailyLimitOffer() {
+  const signedIn = useSignedIn();
+  return (
+    <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
+      <p className="text-sm font-semibold text-slate-900">You've used today's free tests</p>
+      <p className="text-xs text-slate-600">
+        They come back tomorrow. Get Pro to keep testing now: 1,000 tests a month from every country.
+        {signedIn === false && ' Or sign up free for 5 tests a month from other countries.'}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
+          Get Pro, $9/month
+        </a>
+        {signedIn === false && <SignUpFreeButton label="Sign up free" />}
+      </div>
+    </div>
   );
 }
 
