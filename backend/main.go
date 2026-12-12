@@ -234,6 +234,9 @@ type resultResponse struct {
 	// test browser accepted: Screenshot is the page behind it, and
 	// BannerScreenshot the page as it first appeared.
 	CookieBanner bool `json:"cookieBanner,omitempty"`
+	// StillLoading means the page hadn't finished loading after the
+	// tester's wait (25s), and the screenshot is the page as it was then.
+	StillLoading bool `json:"stillLoading,omitempty"`
 	// Screenshot, BannerScreenshot and Video are presigned S3 links. They
 	// are links rather than inline base64 because Lambda responses are
 	// capped at 6MB.

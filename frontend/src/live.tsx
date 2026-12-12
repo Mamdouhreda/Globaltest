@@ -68,9 +68,9 @@ export function LiveButton({ region, site, screenshot }: { region: LiveRegion; s
           className="live-note-button"
         >
           <span className="live-dot" aria-hidden />
-          Browse it live from {region.label}
+          <span className="live-note-label">Browse it live from {region.label}</span>
+          {plan !== 'pro' && <span className="live-pro-pill">Pro</span>}
         </button>
-        {plan !== 'pro' && <span className="live-pro-pill">Pro</span>}
       </p>
       {open && (
         <LiveDialog

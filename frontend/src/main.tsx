@@ -57,11 +57,22 @@ type ResultResponse = {
   bannerScreenshot?: string;
   // A link to a video of the page scrolling top to bottom.
   video?: string;
+  // The page hadn't finished loading after the tester's 25s wait: the
+  // screenshot is the page as it was then.
+  stillLoading?: boolean;
 };
 
 type RegionResult =
   | { state: 'running'; startedAt: number }
-  | { state: 'ok'; responseTimeMs?: number; screenshot?: string; bannerScreenshot?: string; video?: string; blocked?: boolean }
+  | {
+      state: 'ok';
+      responseTimeMs?: number;
+      screenshot?: string;
+      bannerScreenshot?: string;
+      video?: string;
+      blocked?: boolean;
+      stillLoading?: boolean;
+    }
   | { state: 'error'; error: string };
 
 // Where a country's browsers run, as a dot on the world map. x and y are
@@ -300,6 +311,12 @@ function describeSiteError(error: string | undefined, region: string): string {
   if (error.includes('not a public internet address')) {
     return 'Only public websites can be tested.';
   }
+  // browser-tester's notLoadedError: nothing showed within its 25s wait.
+  if (error.includes("didn't load within")) {
+    const country = REGIONS.find((r) => r.value === region)?.label;
+    const from = !country || region === '' ? 'here' : country.startsWith('United ') ? `the ${country}` : country;
+    return `Nothing showed after 25 seconds from ${from}. Visitors there may give up before your site appears.`;
+  }
   if (/deadline exceeded|TIMED_OUT/.test(error)) {
     const country = REGIONS.find((r) => r.value === region)?.label;
     if (!country || region === '') {
@@ -396,6 +413,7 @@ async function runTest(
         bannerScreenshot: result.cookieBanner ? result.bannerScreenshot : undefined,
         video: result.video,
         blocked: result.blocked,
+        stillLoading: result.stillLoading,
       };
     }
     return { state: 'error', error: describeSiteError(result.error, region) };
@@ -1483,6 +1501,10 @@ function App() {
   const isBlocked = (result: RegionResult) => result.state === 'ok' && Boolean(result.blocked);
   const loaded = resultRegions.filter((region) => results[region.value].state === 'ok' && !isBlocked(results[region.value])).length;
   const blockedCount = resultRegions.filter((region) => isBlocked(results[region.value])).length;
+  const slowCount = resultRegions.filter((region) => {
+    const result = results[region.value];
+    return result.state === 'ok' && !result.blocked && Boolean(result.stillLoading);
+  }).length;
   // The Pro countries this test used a free try on and showed the site in:
   // the moment to offer more of them.
   const usedTrials =
@@ -1528,7 +1550,7 @@ function App() {
   let slowest: { region: Region; ms: number } | undefined;
   for (const region of resultRegions) {
     const result = results[region.value];
-    if (result.state === 'ok' && !result.blocked && result.responseTimeMs !== undefined) {
+    if (result.state === 'ok' && !result.blocked && !result.stillLoading && result.responseTimeMs !== undefined) {
       if (!fastest || result.responseTimeMs < fastest.ms) {
         fastest = { region, ms: result.responseTimeMs };
       }
@@ -1548,11 +1570,18 @@ function App() {
     } else if (loaded === 0) {
       summary = "The site didn't load from any country";
     } else if (resultRegions.length === 1) {
-      summary = fastest ? `Loaded from ${fastest.region.label} in ${formatTime(fastest.ms)}` : 'Loaded';
+      summary = fastest
+        ? `Loaded from ${fastest.region.label} in ${formatTime(fastest.ms)}`
+        : slowCount > 0
+          ? `Still loading after 25s from ${resultRegions[0].label}`
+          : 'Loaded';
     } else {
       summary = `Loaded in ${loaded} of ${resultRegions.length} countries`;
       if (fastest && slowest && fastest.region !== slowest.region) {
         summary += ` · fastest ${fastest.region.label} ${formatTime(fastest.ms)} · slowest ${slowest.region.label} ${formatTime(slowest.ms)}`;
+      }
+      if (slowCount > 0) {
+        summary += ` · still loading after 25s in ${slowCount}`;
       }
       if (blockedCount > 0) {
         summary += ` · blocked by the site's firewall in ${blockedCount}`;
@@ -1568,7 +1597,8 @@ function App() {
         region,
         screenshot: result.screenshot,
         bannerScreenshot: result.bannerScreenshot,
-        responseTimeMs: result.responseTimeMs,
+        // A page still loading has no load time to show.
+        responseTimeMs: result.stillLoading ? undefined : result.responseTimeMs,
         video: result.video,
       });
     }
@@ -1665,7 +1695,9 @@ function App() {
                 className="block h-8 w-full bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-500 sm:text-lg"
               />
             </label>
-            <div className="flex items-center gap-2">
+            {/* On a phone the pills take two rows; the send button sits on
+                the lower one, beside Video and Live, not between the rows. */}
+            <div className="flex items-end gap-2 sm:items-center">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <CountryPicker
                   selected={selected}
@@ -2057,8 +2089,11 @@ function ResultCard({
   onRetry: () => void;
   onZoom: (shot: Shot, view: View) => void;
 }) {
-  const { screenshot, bannerScreenshot, responseTimeMs, video } = result.state === 'ok' ? result : {};
+  const { screenshot, bannerScreenshot, video } = result.state === 'ok' ? result : {};
+  // A page still loading has no load time to show.
+  const responseTimeMs = result.state === 'ok' && !result.stillLoading ? result.responseTimeMs : undefined;
   const blocked = result.state === 'ok' && Boolean(result.blocked);
+  const stillLoading = result.state === 'ok' && !blocked && Boolean(result.stillLoading);
   // A result with a cookie banner or a video has tabs to swap between them
   // and the screenshot. The screenshot of the page shows first; the banner
   // or video once its tab is picked.
@@ -2085,7 +2120,8 @@ function ResultCard({
           </button>
         )}
         {blocked && <span className="status bg-amber-100 text-amber-900">Blocked</span>}
-        {result.state === 'ok' && !blocked && (
+        {stillLoading && <span className="status bg-amber-100 text-amber-900">Over 25s</span>}
+        {result.state === 'ok' && !blocked && !stillLoading && (
           <span className="status bg-emerald-100 text-emerald-900">
             {result.responseTimeMs !== undefined ? formatTime(result.responseTimeMs) : 'Loaded'}
           </span>
@@ -2164,6 +2200,12 @@ function ResultCard({
               </button>
             )}
           </span>
+        </p>
+      )}
+      {stillLoading && (
+        <p className="blocked-note">
+          {hostName(site)} was still loading after 25 seconds from {region.label}. This is what visitors there saw at
+          that point. Something on the page, often a script or tracker, is slow to reach them.
         </p>
       )}
       {blocked && (

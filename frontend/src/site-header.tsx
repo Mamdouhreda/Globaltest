@@ -45,10 +45,19 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
 
   return (
     <div ref={barRef} className="site-header relative z-30 mx-auto max-w-6xl">
-      <div className="grid grid-cols-[1fr_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
-        <a href="/" className="flex shrink-0 items-center gap-2.5 justify-self-start" aria-label="TestGlobally home">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
+        {/* Small phones (under 380px) get a smaller name, and the smallest
+            (under 340px) the flags alone, so the logo, Sign up and the menu
+            fit on one line without the page scrolling sideways. */}
+        <a
+          href="/"
+          className="flex min-w-0 items-center gap-2 justify-self-start min-[380px]:gap-2.5"
+          aria-label="TestGlobally home"
+        >
           <Logo flags={flags ?? [<US />, <DE />, <IN />, <BR />]} />
-          <span className="text-lg font-bold tracking-tight text-[#3a1408]">TestGlobally</span>
+          <span className="hidden truncate text-base font-bold tracking-tight text-[#3a1408] min-[340px]:inline min-[380px]:text-lg">
+            TestGlobally
+          </span>
         </a>
 
         <nav aria-label="Main" className="hidden items-center gap-1 text-sm font-semibold md:flex">

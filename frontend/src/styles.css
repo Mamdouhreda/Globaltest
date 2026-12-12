@@ -247,6 +247,10 @@
     gap: 6px;
     padding: 0 12px;
   }
+  /* .country-chip is taller; inside the box every pill matches the picker */
+  .prompt-box .box-chip {
+    min-height: 36px;
+  }
   .box-chip:has(input:focus-visible) {
     outline: 2px solid #fe4e2b;
     outline-offset: 2px;
@@ -1229,20 +1233,43 @@
   }
   .live-note-button {
     display: inline-flex;
+    min-width: 0;
+    min-height: 32px;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    padding: 0 12px;
+    border: 1px solid rgb(15 23 42 / 0.12);
+    border-radius: 9999px;
+    background: #fff;
     font-weight: 600;
     color: #8e210b;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    transition:
+      background-color 150ms,
+      border-color 150ms;
   }
+  .live-note-button:hover {
+    border-color: rgb(254 78 43 / 0.45);
+    background: #fff7f5;
+  }
+  .live-note-button:focus-visible {
+    outline: 2px solid #fe4e2b;
+    outline-offset: 2px;
+  }
+  .live-note-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The same Pro tag as on the Video and Live pills */
   .live-pro-pill {
-    border-radius: 9999px;
-    background: #fe4e2b;
+    flex-shrink: 0;
     padding: 1px 7px;
+    border-radius: 9999px;
+    background: #fff3f0;
+    color: #b42a0e;
     font-size: 11px;
-    font-weight: 700;
-    color: #fff;
+    font-weight: 600;
   }
   .live-dot {
     display: inline-block;
@@ -1272,6 +1299,45 @@
     border-radius: 16px;
     background: #fff;
     box-shadow: 0 24px 80px rgb(15 23 42 / 0.4);
+  }
+  /* Phones: the live browser takes the whole screen, its picture centred
+     on black, and the header wraps instead of squeezing the title out. */
+  @media (max-width: 639px) {
+    .live-dialog {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      border-radius: 0;
+    }
+    .live-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    .live-header {
+      flex-wrap: wrap;
+      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+    }
+    .live-header h2 {
+      flex: 1 1 10rem;
+    }
+    .live-header .flex-1 {
+      display: none;
+    }
+    .live-toolbar {
+      padding: 0 12px 10px;
+    }
+    .live-stage {
+      display: flex;
+      flex: 1 1 auto;
+      min-height: 0;
+      flex-direction: column;
+      justify-content: center;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .live-cover-card {
+      padding: 18px;
+    }
   }
   .live-dialog::backdrop {
     background: rgb(15 23 42 / 0.7);
@@ -2575,6 +2641,24 @@
   }
   .compare .is-popular {
     background: #fff3f0;
+  }
+  /* Phones: all three columns fit, so Pro is never off the side */
+  @media (max-width: 639px) {
+    .compare table {
+      min-width: 0;
+      font-size: 13px;
+    }
+    .compare th,
+    .compare td {
+      padding: 10px 8px;
+    }
+    .compare tbody th {
+      width: 40%;
+      padding-left: 14px;
+    }
+    .compare thead th {
+      font-size: 15px;
+    }
   }
   .intro-cta {
     display: inline-flex;

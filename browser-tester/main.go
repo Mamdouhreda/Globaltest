@@ -42,11 +42,19 @@ type result struct {
 	// browser accepted: the screenshot is the page behind it, and
 	// <id>-banner.png is the page as it first appeared.
 	CookieBanner bool `json:"cookieBanner,omitempty"`
+	// StillLoading means the page hadn't finished loading after loadWait:
+	// the screenshot is the page as it was then, and ResponseTimeMs is how
+	// long it was given.
+	StillLoading bool `json:"stillLoading,omitempty"`
 }
 
 // blankPageError is reported when the screenshot shows nothing at all. The
 // frontend matches on "came up blank".
 const blankPageError = "the page came up blank"
+
+// notLoadedError is reported when the page showed nothing within loadWait.
+// The frontend matches on "didn't load within".
+const notLoadedError = "the page didn't load within 25s"
 
 // main reads TARGET_URL from the environment (set via an ECS RunTask
 // container override in production, or by hand for local testing), runs one
@@ -103,12 +111,19 @@ func main() {
 		res.Title = capture.title
 		res.HTTPStatus = capture.httpStatus
 		res.CookieBanner = len(capture.bannerPNG) > 0
+		res.StillLoading = capture.stillLoading
+		if capture.stillLoading {
+			res.ResponseTimeMs = loadWait.Milliseconds()
+		}
 		// A blank screenshot shows the visitor nothing, so it isn't a
 		// result: say so, which also gives back a free Pro-country try. A
 		// bot check that hasn't drawn yet is reported as blocked instead.
 		if !capture.blocked && looksBlank(capture.png) {
 			res.Status = "error"
 			res.Error = blankPageError
+			if capture.stillLoading {
+				res.Error = notLoadedError
+			}
 		}
 	}
 
@@ -136,6 +151,9 @@ type captureResult struct {
 	mp4 []byte
 	// blocked is set when the page was a firewall or bot-check page.
 	blocked bool
+	// stillLoading is set when the page hadn't finished loading after
+	// loadWait, and was captured as it was then.
+	stillLoading bool
 	// title and httpStatus describe the page the screenshot is of.
 	title      string
 	httpStatus int64
@@ -214,9 +232,36 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 
 	start := time.Now()
 
+	// Navigate waits for the page's load event, which some sites never get
+	// to from some countries: a script or tracker that hangs is enough. Wait
+	// loadWait for it, then take the page as it is, so the visitor sees what
+	// people there see instead of a bare timeout (obereg.app from Brazil and
+	// Spain on 11 Dec). Any other navigation error still fails the test.
+	loadCtx, loadCancel := context.WithTimeout(taskCtx, loadWait)
+	navErr := chromedp.Run(loadCtx, chromedp.Navigate(siteURL))
+	stillLoading := navErr != nil && loadCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil
+	loadCancel()
+	if navErr != nil && !stillLoading {
+		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", navErr)
+	}
+	if stillLoading {
+		log.Printf("page still loading after %s, capturing it as it is", loadWait)
+		// Stop the load so the screenshot isn't waiting behind it.
+		_ = chromedp.Run(taskCtx, page.StopLoading())
+	}
+
+	// A page with no body yet won't get one by waiting longer.
+	bodyCtx, bodyCancel := context.WithTimeout(taskCtx, 5*time.Second)
+	bodyErr := chromedp.Run(bodyCtx, chromedp.WaitReady("body", chromedp.ByQuery))
+	bodyCancel()
+	if bodyErr != nil && ctx.Err() == nil {
+		if stillLoading {
+			return captureResult{}, fmt.Errorf("%s: %w", notLoadedError, bodyErr)
+		}
+		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", bodyErr)
+	}
+
 	if err := chromedp.Run(taskCtx,
-		chromedp.Navigate(siteURL),
-		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.ActionFunc(func(context.Context) error {
 			responseTime = time.Since(start)
 			return nil
@@ -277,6 +322,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 			png:          screenshot,
 			bannerPNG:    bannerShot,
 			blocked:      blocked,
+			stillLoading: stillLoading,
 			title:        text.Title,
 			httpStatus:   response.Status,
 		}, nil
@@ -302,6 +348,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		bannerPNG:    bannerShot,
 		mp4:          mp4,
 		blocked:      blocked,
+		stillLoading: stillLoading,
 		title:        text.Title,
 		httpStatus:   response.Status,
 	}, nil
@@ -463,6 +510,9 @@ func encodeMP4(ctx context.Context, frames []screencastFrame, ended time.Time) (
 }
 
 const (
+	// loadWait is how long a page gets to finish loading before it is
+	// captured as it is. notLoadedError names it.
+	loadWait = 25 * time.Second
 	// captureBudget is how long loading, screenshotting and recording a site
 	// may take.
 	captureBudget = 75 * time.Second
