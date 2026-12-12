@@ -106,10 +106,24 @@ $(() => {
   ).appendTo(document.body);
   const ring = $top.find('.to-top-ring')[0];
   let topFrame = 0;
+  // On a phone the button would sit on top of what's being read, so there it
+  // only shows while the visitor scrolls back up, the way they'd look for it.
+  const phone = window.matchMedia('(max-width: 639px)');
+  let lastY = window.scrollY;
   function updateTop() {
     topFrame = 0;
     const limit = document.documentElement.scrollHeight - window.innerHeight;
-    $top.toggleClass('is-shown', window.scrollY > window.innerHeight * 0.6);
+    const goingUp = window.scrollY < lastY - 4;
+    const goingDown = window.scrollY > lastY + 4;
+    if (goingUp || goingDown) lastY = window.scrollY;
+    const far = window.scrollY > window.innerHeight * 0.6;
+    if (!phone.matches) {
+      $top.toggleClass('is-shown', far);
+    } else if (!far || goingDown) {
+      $top.removeClass('is-shown');
+    } else if (goingUp) {
+      $top.addClass('is-shown');
+    }
     ring.style.strokeDashoffset = String(1 - (limit > 0 ? Math.min(1, window.scrollY / limit) : 0));
   }
   window.addEventListener(

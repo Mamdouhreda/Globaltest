@@ -884,7 +884,9 @@ function ProToggle({
         {isPro ? (
           <span className="hidden text-xs font-normal text-slate-600 sm:inline">{hint}</span>
         ) : (
-          <span className="picker-pro">Pro</span>
+          // A quiet lock rather than another Pro tag: tapping still says
+          // it's part of Pro before anything happens.
+          <LockIcon />
         )}
       </label>
       {offerOpen && !isPro && (
@@ -1500,6 +1502,11 @@ function App() {
   const finished = resultRegions.filter((region) => results[region.value].state !== 'running').length;
   const isBlocked = (result: RegionResult) => result.state === 'ok' && Boolean(result.blocked);
   const loaded = resultRegions.filter((region) => results[region.value].state === 'ok' && !isBlocked(results[region.value])).length;
+  // Countries where the page finished loading within the tester's 25s.
+  const loadedInTime = resultRegions.filter((region) => {
+    const result = results[region.value];
+    return result.state === 'ok' && !result.blocked && !result.stillLoading;
+  }).length;
   const blockedCount = resultRegions.filter((region) => isBlocked(results[region.value])).length;
   const slowCount = resultRegions.filter((region) => {
     const result = results[region.value];
@@ -1576,12 +1583,15 @@ function App() {
           ? `Still loading after 25s from ${resultRegions[0].label}`
           : 'Loaded';
     } else {
-      summary = `Loaded in ${loaded} of ${resultRegions.length} countries`;
+      summary =
+        loadedInTime > 0
+          ? `Loaded in ${loadedInTime} of ${resultRegions.length} countries`
+          : `Didn't finish loading in ${resultRegions.length - blockedCount} of ${resultRegions.length} countries`;
       if (fastest && slowest && fastest.region !== slowest.region) {
         summary += ` · fastest ${fastest.region.label} ${formatTime(fastest.ms)} · slowest ${slowest.region.label} ${formatTime(slowest.ms)}`;
       }
-      if (slowCount > 0) {
-        summary += ` · still loading after 25s in ${slowCount}`;
+      if (slowCount > 0 && loadedInTime > 0) {
+        summary += ` · ${slowCount} still loading after 25s`;
       }
       if (blockedCount > 0) {
         summary += ` · blocked by the site's firewall in ${blockedCount}`;
@@ -1652,7 +1662,7 @@ function App() {
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
           Real Chrome browsers open your site in the countries you pick.{' '}
           <strong className="font-semibold text-slate-900">Screenshots and load times are free, no sign-up.</strong> Pro adds every
-          country at once, a video of the whole page and{' '}
+          country, page videos and{' '}
           <a href="/live-browser" className="underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
             live browsing
           </a>
@@ -1689,7 +1699,7 @@ function App() {
                   setUrl(event.target.value);
                   setUrlError('');
                 }}
-                placeholder="Enter a website, like example.com"
+                placeholder="Your website, like example.com"
                 aria-invalid={urlError ? true : undefined}
                 aria-describedby={urlError ? urlErrorId : undefined}
                 className="block h-8 w-full bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-500 sm:text-lg"
@@ -1820,11 +1830,11 @@ function App() {
 
       {resultRegions.length > 0 && (
         <section ref={resultsRef} aria-labelledby="results-heading" className="relative mx-auto mt-10 w-full max-w-6xl scroll-mt-6">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div className="mb-4 flex flex-col gap-1">
             <h2 id="results-heading" className="min-w-0 text-lg font-semibold text-slate-900">
               Results for <span className="break-all">{testedUrl}</span>
             </h2>
-            <p role="status" className="text-sm text-slate-700">
+            <p role="status" className="text-balance text-sm font-medium text-slate-700">
               {summary}
             </p>
           </div>
@@ -2204,14 +2214,14 @@ function ResultCard({
       )}
       {stillLoading && (
         <p className="blocked-note">
-          {hostName(site)} was still loading after 25 seconds from {region.label}. This is what visitors there saw at
-          that point. Something on the page, often a script or tracker, is slow to reach them.
+          Still loading after 25 s. This is what visitors in {region.label} saw then: something on the page, often a
+          script or tracker, is slow to reach them.
         </p>
       )}
       {blocked && (
         <p className="blocked-note">
-          {hostName(site)}'s firewall blocked our test browser. It runs on a cloud server, and many firewalls turn those
-          away wherever they are, so real visitors in {region.label} most likely see the site fine.
+          {hostName(site)}'s firewall turned away our cloud browser. Real visitors in {region.label} most likely see the
+          site fine.
           {freeTry && " This didn't use up a free test."}
         </p>
       )}
@@ -2278,6 +2288,19 @@ function playMuted(element: HTMLVideoElement | null) {
     element.muted = true;
     element.play().catch(() => {});
   }
+}
+
+// Marks a Pro feature in the test box; read out as "Pro".
+function LockIcon() {
+  return (
+    <span className="pro-lock" title="Part of Pro">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+      <span className="sr-only">Pro</span>
+    </span>
+  );
 }
 
 function PlayIcon() {

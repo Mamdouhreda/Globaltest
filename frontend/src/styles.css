@@ -637,6 +637,11 @@
     font-size: 11px;
     font-weight: 500;
   }
+  /* A Pro feature in the test box, for a visitor on the free plan */
+  .pro-lock {
+    display: inline-flex;
+    color: #b45f4c;
+  }
   /* A Pro country, for a visitor on the free plan */
   .picker-pro {
     padding: 1px 7px;

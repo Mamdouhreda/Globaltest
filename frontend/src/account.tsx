@@ -223,7 +223,7 @@ export function AccountButton() {
     <button
       type="button"
       title="Free account: 5 tests a month from any country"
-      className="site-signup rounded-full px-3.5 py-1.5 text-sm font-semibold"
+      className="site-signup whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-semibold min-[380px]:px-3.5"
     >
       Sign up free
     </button>
