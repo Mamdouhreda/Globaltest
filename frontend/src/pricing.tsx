@@ -2,7 +2,11 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
-import { AccountButton, AccountProvider, countEvent, goToBilling, usePlan } from './account';
+import { AccountButton, AccountProvider, SignUpFreeButton, countEvent, goToBilling, usePlan, useSignedIn } from './account';
+import msnUs from './assets/example-msn-us.png';
+import msnBrazil from './assets/example-msn-brazil.png';
+import msnGermany from './assets/example-msn-germany.png';
+import msnIndia from './assets/example-msn-india.png';
 import { SiteHeader } from './site-header';
 import './styles.css';
 
@@ -117,6 +121,13 @@ function ProButton() {
         {label}
       </button>
       {plan === 'pro' && <p className="mt-2 text-center text-sm font-medium text-[#3a1408]">You're on Pro.</p>}
+      {/* What happens next, so the sign-in box and Stripe aren't a surprise */}
+      {plan === 'free' && (
+        <p className="mt-2 text-center text-xs text-slate-600">
+          {isSignedIn ? 'Secure payment with Stripe. ' : 'Sign in or create an account, then pay securely with Stripe. '}
+          Cancel any time.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-center text-sm text-[#b42318]">
           {error}
@@ -163,6 +174,94 @@ function PlanCard({ plan }: { plan: Plan }) {
   );
 }
 
+// A real test, so the visitor sees what the countries are worth before paying:
+// one site, four countries, four different pages.
+const EXAMPLE = [
+  { country: 'United States', screenshot: msnUs, ms: 6903, free: true },
+  { country: 'Brazil', screenshot: msnBrazil, ms: 1527, free: false },
+  { country: 'Germany', screenshot: msnGermany, ms: 1233, free: false },
+  { country: 'India', screenshot: msnIndia, ms: 1241, free: false },
+];
+
+function ProExample() {
+  return (
+    <section aria-labelledby="pro-example" className="relative mx-auto mt-16 max-w-5xl text-center">
+      <h2 id="pro-example" className="text-2xl font-bold tracking-tight text-[#3a1408]">
+        One site, four countries, four different pages
+      </h2>
+      <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-700">
+        msn.com tested on 4 November 2026. Each country got its own language, news and load time. With Pro you see this
+        for your own site, from every country, whenever you like.
+      </p>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {EXAMPLE.map((shot) => (
+          <figure key={shot.country} className="overflow-hidden rounded-2xl border border-[rgb(142_33_11/0.12)] bg-white text-left shadow-sm">
+            <img
+              src={shot.screenshot}
+              alt={`msn.com as seen from ${shot.country}`}
+              loading="lazy"
+              className="aspect-[16/9] w-full object-cover object-top"
+            />
+            <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+              <strong className="font-semibold text-[#3a1408]">{shot.country}</strong>
+              <span className="text-slate-600">
+                {(shot.ms / 1000).toFixed(1)}s · {shot.free ? 'Free' : 'Pro'}
+              </span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const QUESTIONS: [string, React.ReactNode][] = [
+  [
+    'Can I try other countries before paying?',
+    'Yes. A free account gives you 5 tests a month from any of the 22 other countries, with no card. The US and UK are always free.',
+  ],
+  ['What counts as a test?', 'One country. Testing a page from 4 countries uses 4 tests.'],
+  [
+    'Can I cancel?',
+    <>
+      Yes, any time, on your <a href="/account">Plan and billing</a> page. You keep Pro until the end of the month you've
+      paid for, then your account moves to Free.
+    </>,
+  ],
+  [
+    'Do you offer refunds?',
+    <>
+      See <a href="/terms#refunds">cancelling and refunds</a> in our terms, including your 14-day right to cancel if
+      you're a consumer in the UK or the EU.
+    </>,
+  ],
+  ['How do I pay?', 'By card through Stripe. We never see or store your card details.'],
+];
+
+function PricingQuestions() {
+  const signedIn = useSignedIn();
+  return (
+    <section aria-labelledby="pricing-questions" className="relative mx-auto mt-16 max-w-2xl">
+      <h2 id="pricing-questions" className="text-center text-2xl font-bold tracking-tight text-[#3a1408]">
+        Questions about plans
+      </h2>
+      <dl className="pricing-questions mt-6">
+        {QUESTIONS.map(([question, answer]) => (
+          <div key={question}>
+            <dt>{question}</dt>
+            <dd>{answer}</dd>
+          </div>
+        ))}
+      </dl>
+      {signedIn === false && (
+        <div className="mt-6 flex justify-center">
+          <SignUpFreeButton />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Pricing() {
   return (
     <main className="relative px-4 pb-16 pt-4 text-slate-800">
@@ -179,7 +278,8 @@ function Pricing() {
           Try the US and UK free. Pay only when you want the rest.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
-          Test your site from the US and UK for free. Pro unlocks 22 more countries, a scrolling video and live browsing.
+          Test your site from the US and UK for free. A free account adds 5 tests a month from 22 more countries, and
+          Pro unlocks all of them, a scrolling video and live browsing.
         </p>
       </div>
 
@@ -188,6 +288,9 @@ function Pricing() {
           <PlanCard key={plan.name} plan={plan} />
         ))}
       </div>
+
+      <ProExample />
+      <PricingQuestions />
 
     </main>
   );

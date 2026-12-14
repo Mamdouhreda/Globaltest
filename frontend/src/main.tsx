@@ -243,6 +243,31 @@ function hostName(site: string): string {
   }
 }
 
+// A part of an address that marks a staging, test or internal copy of a
+// site, like homolog.example.com.br or sit.example.mu. Such copies usually
+// open only inside their own network, so a browser in another country can't
+// reach them, and visitors retry the same failing test.
+const NON_PUBLIC_LABEL =
+  /^(?:staging|stage|stg|dev|develop|development|test|testing|sit|uat|qa|homolog|homologacao|hml|preprod|pre-prod|preview|sandbox|internal|intranet|local)$|^(?:staging|stage|stg|dev|test|sit|uat|qa|hml|preprod)-|-(?:staging|stage|stg|dev|test|sit|uat|qa|hml|preprod)$/;
+const NON_PUBLIC_ENDING = /\.(?:local|internal|lan|corp|localdomain|test|invalid)$/;
+
+// Whether an address looks like a staging or internal site and, when it can
+// tell, the public site it is a copy of ("homolog.example.com.br" gives
+// "example.com.br").
+function nonPublicSite(site: string): { publicSite?: string } | undefined {
+  const host = hostName(site).toLowerCase();
+  if (NON_PUBLIC_ENDING.test(host)) return {};
+  const labels = host.split('.');
+  // The site's own name is its last two parts, or three for endings like
+  // .com.br and .co.uk.
+  const nameLength =
+    labels.length >= 3 && /^(?:com|net|org|co|gov|edu|ac|or|ne)$/.test(labels[labels.length - 2]) && labels[labels.length - 1].length === 2 ? 3 : 2;
+  const prefixes = labels.slice(0, -nameLength);
+  const marker = prefixes.findIndex((label) => NON_PUBLIC_LABEL.test(label));
+  if (marker < 0) return undefined;
+  return { publicSite: [...prefixes.filter((_, index) => index !== marker), ...labels.slice(-nameLength)].join('.') };
+}
+
 // Saves a screenshot as a file. A result's screenshot is a link to another
 // server, which the browser only saves if it is fetched first; if that isn't
 // allowed, the image opens in a new tab to save from there.
@@ -1596,6 +1621,8 @@ function App() {
       summary = "You've used today's free tests";
     } else if (loaded === 0 && blockedCount > 0) {
       summary = "The site's firewall blocked our test browser";
+    } else if (loaded === 0 && nonPublicSite(testedUrl)) {
+      summary = "This looks like a staging or internal site, so it couldn't be opened from outside its network";
     } else if (loaded === 0) {
       summary = "The site didn't load from any country";
     } else if (resultRegions.length === 1) {
@@ -1621,6 +1648,28 @@ function App() {
     }
   }
 
+  // After a test that only used the free countries and showed the site, the
+  // next step is seeing it from countries where it may well differ: a free
+  // account's tries, and after them Pro.
+  const offerMoreCountries =
+    allFinished &&
+    plan === 'free' &&
+    account.signedIn !== null &&
+    loaded > 0 &&
+    resultRegions.every((region) => !isProCountry(region.value));
+  function tryMoreCountries() {
+    if (isSubmitting) return;
+    const regions = [...resultRegions.map((region) => region.value), ...NEXT_COUNTRIES];
+    setSelected(regions);
+    // Signed out: sign up first, and the pending test starts once they're in.
+    if (account.signedIn === false) {
+      setPendingTest({ target: testedUrl, regions });
+      openSignUp();
+      return;
+    }
+    void startTest(testedUrl, regions, false);
+  }
+
   const resultShots: Shot[] = [];
   for (const region of resultRegions) {
     const result = results[region.value];
@@ -1638,6 +1687,16 @@ function App() {
 
   function zoom(shots: Shot[], shot: Shot, view: View, site: string) {
     setZoomed({ shots, index: Math.max(0, shots.findIndex((item) => item.region.value === shot.region.value)), view, site });
+  }
+
+  // Tests another address in the countries just tested, like the public
+  // site in place of a staging copy that couldn't be reached.
+  function testOtherSite(next: string) {
+    const target = normalizeUrl(next);
+    if (!target || isSubmitting) return;
+    setUrl(next);
+    setUrlError('');
+    void startTest(target, resultRegions.map((region) => region.value), false);
   }
 
   async function copyTestLink() {
@@ -1899,10 +1958,20 @@ function App() {
                 site={testedUrl}
                 freeTry={plan !== 'pro' && isProCountry(region.value)}
                 onRetry={() => retryRegion(region.value)}
+                onTestSite={testOtherSite}
                 onZoom={(shot, view) => zoom(resultShots, shot, view, testedUrl)}
               />
             ))}
           </div>
+          {offerMoreCountries && (
+            <NextCountries
+              site={hostName(testedUrl)}
+              countries={NEXT_COUNTRIES.map(labelOf)}
+              signedIn={account.signedIn === true}
+              trialsLeft={trialsLeft}
+              onTry={tryMoreCountries}
+            />
+          )}
           {allFinished && usedTrials.length > 0 && (
             <AfterTrial countries={usedTrials.map((region) => region.label)} trialsLeft={trialsLeft} />
           )}
@@ -2095,7 +2164,7 @@ function AfterTrial({ countries, trialsLeft }: { countries: string[]; trialsLeft
         Pro tests from every country, any time.
       </p>
       <div className="flex flex-wrap gap-2">
-        <a href="/pricing" className="picker-upsell-cta">
+        <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
           Get Pro, $9/month
         </a>
       </div>
@@ -2109,6 +2178,7 @@ function ResultCard({
   site,
   freeTry,
   onRetry,
+  onTestSite,
   onZoom,
 }: {
   region: Region;
@@ -2119,8 +2189,11 @@ function ResultCard({
   // gives back.
   freeTry: boolean;
   onRetry: () => void;
+  // Tests another address in the same countries.
+  onTestSite: (site: string) => void;
   onZoom: (shot: Shot, view: View) => void;
 }) {
+  const notPublic = result.state === 'error' ? nonPublicSite(site) : undefined;
   const { screenshot, bannerScreenshot, video } = result.state === 'ok' ? result : {};
   // A page still loading has no load time to show.
   const responseTimeMs = result.state === 'ok' && !result.stillLoading ? result.responseTimeMs : undefined;
@@ -2205,6 +2278,13 @@ function ResultCard({
         {result.state === 'error' && !isDailyLimitMessage(result.error) && (
           <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
             <p className="text-xs font-medium text-rose-800">{result.error}</p>
+            {/* A staging or internal copy: say why, and offer the public site instead of a retry that fails again. */}
+            {notPublic && (
+              <p className="text-xs text-slate-700">
+                {hostName(site)} looks like a staging or internal site. Those usually open only inside their own
+                network, so a browser in another country can't reach them.
+              </p>
+            )}
             {/* A Pro-only country: offer the upgrade instead of a retry that would fail again. */}
             {result.error.includes('part of Pro') || result.error.includes('free account') || isTrialsGoneMessage(result.error) ? (
               <div className="flex flex-wrap justify-center gap-2">
@@ -2213,6 +2293,15 @@ function ResultCard({
                 <a href="/pricing" className="picker-upsell-cta">
                   Get Pro, $9/month
                 </a>
+              </div>
+            ) : notPublic?.publicSite ? (
+              <div className="flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => onTestSite(notPublic.publicSite!)} className="picker-upsell-cta">
+                  Test {notPublic.publicSite} instead
+                </button>
+                <button type="button" onClick={onRetry} className="retry-button">
+                  Retry
+                </button>
               </div>
             ) : (
               <button type="button" onClick={onRetry} className="retry-button">
@@ -2260,6 +2349,56 @@ function ResultCard({
 // In place of a result once the day's free tests are used: when they come
 // back, and the way to keep testing now. A signed-out visitor can also sign
 // up, which gives tests from other countries this month.
+// The Pro countries offered after a free US and UK test: big markets whose
+// sites often change language, prices and banners, and the country pages
+// search visitors pick most.
+const NEXT_COUNTRIES = ['germany', 'india', 'japan'];
+
+// NextCountries follows a test from the free countries only: the visitor has
+// seen their site where it's free, so offer the countries where it may differ.
+function NextCountries({
+  site,
+  countries,
+  signedIn,
+  trialsLeft,
+  onTry,
+}: {
+  site: string;
+  countries: string[];
+  signedIn: boolean;
+  trialsLeft: number;
+  onTry: () => void;
+}) {
+  const names = joinNames(countries);
+  const canTry = !signedIn || trialsLeft > 0;
+  const uses = Math.min(countries.length, trialsLeft);
+  return (
+    <div role="note" className="after-trial">
+      <p>
+        Visitors in <strong>{names}</strong> may see {site} in another language, with other prices or a different
+        cookie banner.{' '}
+        {!signedIn && 'A free account gives you 5 tests a month from any country, with no card.'}
+        {signedIn && trialsLeft > 0 && `That uses ${uses} of your ${trialsLeft} free tests from other countries this month.`}
+        {signedIn && trialsLeft === 0 && `You've used this month's free tests from other countries; they come back on ${trialsResetDate()}.`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {canTry && (
+          <button type="button" onClick={onTry} className="picker-upsell-cta">
+            See it from {names}
+          </button>
+        )}
+        <a
+          href="/pricing"
+          onClick={() => countEvent('pricing_click')}
+          className={canTry ? 'picker-upsell-cta picker-signup-cta' : 'picker-upsell-cta'}
+        >
+          Get Pro, $9/month
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function DailyLimitOffer() {
   const signedIn = useSignedIn();
   return (
