@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
-import { AccountButton, AccountProvider, SignUpFreeButton, countEvent, goToBilling, usePlan, useSignedIn } from './account';
+import { AccountButton, AccountProvider, countEvent, goToBilling, usePlan } from './account';
 import msnUs from './assets/example-msn-us.png';
 import msnBrazil from './assets/example-msn-brazil.png';
 import msnGermany from './assets/example-msn-germany.png';
@@ -215,53 +215,6 @@ function ProExample() {
   );
 }
 
-const QUESTIONS: [string, React.ReactNode][] = [
-  [
-    'Can I try other countries before paying?',
-    'Yes. A free account gives you 5 tests a month from any of the 22 other countries, with no card. The US and UK are always free.',
-  ],
-  ['What counts as a test?', 'One country. Testing a page from 4 countries uses 4 tests.'],
-  [
-    'Can I cancel?',
-    <>
-      Yes, any time, on your <a href="/account">Plan and billing</a> page. You keep Pro until the end of the month you've
-      paid for, then your account moves to Free.
-    </>,
-  ],
-  [
-    'Do you offer refunds?',
-    <>
-      See <a href="/terms#refunds">cancelling and refunds</a> in our terms, including your 14-day right to cancel if
-      you're a consumer in the UK or the EU.
-    </>,
-  ],
-  ['How do I pay?', 'By card through Stripe. We never see or store your card details.'],
-];
-
-function PricingQuestions() {
-  const signedIn = useSignedIn();
-  return (
-    <section aria-labelledby="pricing-questions" className="relative mx-auto mt-16 max-w-2xl">
-      <h2 id="pricing-questions" className="text-center text-2xl font-bold tracking-tight text-[#3a1408]">
-        Questions about plans
-      </h2>
-      <dl className="pricing-questions mt-6">
-        {QUESTIONS.map(([question, answer]) => (
-          <div key={question}>
-            <dt>{question}</dt>
-            <dd>{answer}</dd>
-          </div>
-        ))}
-      </dl>
-      {signedIn === false && (
-        <div className="mt-6 flex justify-center">
-          <SignUpFreeButton />
-        </div>
-      )}
-    </section>
-  );
-}
-
 function Pricing() {
   return (
     <main className="relative px-4 pb-16 pt-4 text-slate-800">
@@ -290,7 +243,6 @@ function Pricing() {
       </div>
 
       <ProExample />
-      <PricingQuestions />
 
     </main>
   );

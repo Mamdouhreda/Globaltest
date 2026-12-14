@@ -2519,25 +2519,6 @@
     font-size: 12px;
   }
 
-  /* The pricing page's questions */
-  .pricing-questions > div {
-    padding: 16px 0;
-    border-top: 1px solid rgb(142 33 11 / 0.12);
-  }
-  .pricing-questions dt {
-    color: #3a1408;
-    font-weight: 600;
-  }
-  .pricing-questions dd {
-    margin-top: 4px;
-    color: #334155;
-    font-size: 15px;
-  }
-  .pricing-questions a {
-    color: #aa280e;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
   .plan-card {
     position: relative;
     border-radius: 24px;
