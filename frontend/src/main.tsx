@@ -1679,7 +1679,7 @@ function App() {
 
       <div className="relative mx-auto mt-6 flex max-w-4xl flex-col items-center text-center sm:mt-8">
         <h1 className="text-balance text-3xl font-bold tracking-tight text-[#3a1408] sm:text-[36px] lg:whitespace-nowrap lg:text-[40px]">
-          See your website from any location
+          See your website from another country
         </h1>
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
           Real Chrome browsers open your site in the countries you pick.{' '}

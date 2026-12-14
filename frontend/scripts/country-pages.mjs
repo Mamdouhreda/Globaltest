@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://testglobally.com';
-const UPDATED = '2026-12-11';
+const UPDATED = '2026-12-14';
 
 const COUNTRIES = [
   {
@@ -515,6 +515,46 @@ const BROWSER_LOCALES = {
   newzealand: 'en-NZ', mexico: 'es-MX',
 };
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+
+// Each country's browser clock and AWS region. Keep in step with
+// countryLocales in browser-tester/locale.go and regions in
+// terraform/variables.tf.
+const TIME_ZONES = {
+  us: 'America/New_York', uk: 'Europe/London', germany: 'Europe/Berlin', australia: 'Australia/Sydney',
+  ireland: 'Europe/Dublin', india: 'Asia/Kolkata', brazil: 'America/Sao_Paulo', canada: 'America/Toronto',
+  france: 'Europe/Paris', sweden: 'Europe/Stockholm', japan: 'Asia/Tokyo', southkorea: 'Asia/Seoul',
+  singapore: 'Asia/Singapore', switzerland: 'Europe/Zurich', italy: 'Europe/Rome', spain: 'Europe/Madrid',
+  southafrica: 'Africa/Johannesburg', hongkong: 'Asia/Hong_Kong', taiwan: 'Asia/Taipei', indonesia: 'Asia/Jakarta',
+  malaysia: 'Asia/Kuala_Lumpur', thailand: 'Asia/Bangkok', newzealand: 'Pacific/Auckland', mexico: 'America/Mexico_City',
+};
+const AWS_REGIONS = {
+  us: 'us-east-1', uk: 'eu-west-2', germany: 'eu-central-1', australia: 'ap-southeast-2', ireland: 'eu-west-1',
+  india: 'ap-south-1', brazil: 'sa-east-1', canada: 'ca-central-1', france: 'eu-west-3', sweden: 'eu-north-1',
+  japan: 'ap-northeast-1', southkorea: 'ap-northeast-2', singapore: 'ap-southeast-1', switzerland: 'eu-central-2',
+  italy: 'eu-south-1', spain: 'eu-south-2', southafrica: 'af-south-1', hongkong: 'ap-east-1', taiwan: 'ap-east-2',
+  indonesia: 'ap-southeast-3', malaysia: 'ap-southeast-5', thailand: 'ap-southeast-7', newzealand: 'ap-southeast-6',
+  mexico: 'mx-central-1',
+};
+// Countries people usually compare each one with: its neighbours and its
+// biggest markets. Each links into the app with all of them picked.
+const COMPARE_WITH = {
+  us: ['canada', 'uk', 'mexico'], uk: ['us', 'ireland', 'germany'], germany: ['france', 'switzerland', 'uk'],
+  australia: ['newzealand', 'singapore', 'us'], ireland: ['uk', 'france', 'germany'], india: ['singapore', 'us', 'uk'],
+  brazil: ['mexico', 'us', 'spain'], canada: ['us', 'uk', 'france'], france: ['germany', 'spain', 'italy'],
+  sweden: ['germany', 'uk', 'ireland'], japan: ['southkorea', 'taiwan', 'us'], southkorea: ['japan', 'taiwan', 'hongkong'],
+  singapore: ['malaysia', 'indonesia', 'australia'], switzerland: ['germany', 'france', 'italy'],
+  italy: ['france', 'spain', 'switzerland'], spain: ['france', 'italy', 'mexico'], southafrica: ['uk', 'us', 'india'],
+  hongkong: ['taiwan', 'singapore', 'japan'], taiwan: ['hongkong', 'japan', 'southkorea'],
+  indonesia: ['singapore', 'malaysia', 'thailand'], malaysia: ['singapore', 'indonesia', 'thailand'],
+  thailand: ['malaysia', 'singapore', 'indonesia'], newzealand: ['australia', 'singapore', 'us'],
+  mexico: ['us', 'spain', 'brazil'],
+};
+function utcOffset(timeZone) {
+  const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
+    .formatToParts(new Date('2026-01-15T12:00:00Z'))
+    .find((p) => p.type === 'timeZoneName');
+  return part.value.replace('GMT', 'UTC');
+}
 function browserLanguage(value) {
   const locale = BROWSER_LOCALES[value];
   if (!locale) throw new Error(`no browser locale for ${value}`);
@@ -531,7 +571,7 @@ function countryPage(c) {
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `You can try it free. A free account gives you 5 tests a month from ${c.short} or any other country, with no card. If the page fails to load, the test doesn't count. For unlimited testing from ${c.short} and every other country, Pro is $9 a month. The US and the UK are always free, up to 12 tests a day.`
+        ? `You can try it free. A free account gives you 5 tests a month from ${c.short} or any other country, with no card. If the page fails to load, the test doesn't count. For 1,000 tests a month from ${c.short} and every other country, Pro is $9 a month. The US and the UK are always free, up to 12 tests a day.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -550,6 +590,32 @@ function countryPage(c) {
       `Is this a VPN?`,
       `No. You don't install anything or change your connection. The browser runs in ${c.city}, and you see its screenshot and timing in your own browser.`,
     ],
+  ];
+  faqs.splice(1, 0,
+    [
+      `How do I see my website as it looks in ${c.short}?`,
+      `Enter your address, pick ${c.title} and run the test. A real Chrome browser in ${c.city} opens the page and you get a screenshot and the load time, the page a visitor in ${c.name} gets, without a VPN.`,
+    ],
+    [
+      `Can I check if my website is blocked in ${c.short}?`,
+      `Yes. Run a test from ${c.title}: if your site is blocked, redirected or does not respond from there, the screenshot shows the block page or the test says the page did not load.`,
+    ],
+  );
+  const byValue = (value) => COUNTRIES.find((o) => o.value === value);
+  const peers = COMPARE_WITH[c.value].map((value) => {
+    const o = byValue(value);
+    if (!o) throw new Error(`no country ${value} to compare with ${c.value}`);
+    return o;
+  });
+  const compareLink = `/?countries=${[c.value, ...peers.map((o) => o.value)].join(',')}`;
+  const peerNames = peers.map((o) => `<a href="/test-website-from/${o.slug}">${o.title}</a>`);
+  const setup = [
+    ['Location', `${c.city}, ${c.name} (AWS region ${AWS_REGIONS[c.value]})`],
+    ['Browser', 'Google Chrome, a fresh one for every test'],
+    ['Window', 'Desktop, 1280 × 720 pixels'],
+    ['Language it asks for', `${browserLanguage(c.value)} (${BROWSER_LOCALES[c.value]})`],
+    ['Time zone', `${TIME_ZONES[c.value].replace(/_/g, ' ')} (${utcOffset(TIME_ZONES[c.value])} in January)`],
+    ['Price', c.pro ? '5 free tests a month with a free account; 1,000 a month with Pro' : 'Free, up to 12 tests a day, no sign-up'],
   ];
   const others = COUNTRIES.filter((o) => o.slug !== c.slug)
     .map((o) => `<a href="/test-website-from/${o.slug}">${cap(o.title)}</a>`)
@@ -613,6 +679,18 @@ ${c.checks.map(([h, p]) => `        <h3>${esc(h)}</h3>\n        <p>${esc(p)}</p>
           click, scroll and type in the browser in ${c.city} for 5 minutes, to try checkout, cookie banners or the
           language switcher the way a visitor in ${c.name} would.
         </p>
+
+        <h2>The browser in ${c.title}</h2>
+        <ul>
+${setup.map(([k, v]) => `          <li><strong>${esc(k)}:</strong> ${esc(v)}</li>`).join('\n')}
+        </ul>
+
+        <h2>Compare ${c.title} with other countries</h2>
+        <p>
+          Visitors in ${peerNames.slice(0, -1).join(', ')} and ${peerNames.at(-1)} may see a different version of the
+          same page. Test them side by side to spot a wrong currency, language or banner.
+        </p>
+        <p><a href="${compareLink}" class="intro-cta">Compare ${c.title} with ${peers.slice(0, -1).map((o) => o.title).join(', ')} and ${peers.at(-1).title}</a></p>
 
         <h2>Questions about testing from ${c.title}</h2>
 ${faqs.map(([q, a]) => `        <h3>${esc(q)}</h3>\n        <p>${esc(a)}</p>`).join('\n')}
