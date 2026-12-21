@@ -1744,10 +1744,14 @@ function App() {
         </h1>
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
           Real Chrome browsers open your site in the countries you pick.{' '}
-          <strong className="font-semibold text-slate-900">Screenshots and load times are free, no sign-up.</strong> Pro adds every
-          country, page videos and{' '}
+          <strong className="font-semibold text-slate-900">The US and UK are free, no sign-up.</strong> Every other country, with
+          page videos and{' '}
           <a href="/live-browser" className="underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
             live browsing
+          </a>
+          , is{' '}
+          <a href="/pricing?buy=pass" className="font-semibold text-[#b42a0e] underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
+            $1.99 for 24 hours
           </a>
           .
         </p>
@@ -1850,8 +1854,11 @@ function App() {
           )}
           {plan === 'free' && account.signedIn === false && needAccount.length === 0 && !isSubmitting && (
             <p className="plan-line">
-              The US and UK are free, no sign-up. <SignUpLink>Sign up free</SignUpLink> for {ACCOUNT_TRIALS} tests a month from
-              any other country, or <a href="/pricing">get Pro</a> for all of them.
+              The US and UK are free, no sign-up. Every other country:{' '}
+              <a href="/pricing?buy=pass">
+                <strong>$1.99 for 24 hours</strong>
+              </a>
+              , no subscription. Or <SignUpLink>sign up free</SignUpLink> to try {ACCOUNT_TRIALS} a month.
             </p>
           )}
           {/* A free account always sees how many tests from other countries it
@@ -1861,13 +1868,20 @@ function App() {
               {trialsLeft > 0 ? (
                 <>
                   Free account: <strong>{trialsLeft} of {ACCOUNT_TRIALS}</strong> free tests left this month from other countries.
-                  The US and UK are always free. <a href="/pricing">Get Pro</a> for every country, $9/month.
+                  The US and UK are always free. Need more today?{' '}
+                  <a href="/pricing?buy=pass">
+                    <strong>Every country for 24 hours, $1.99</strong>
+                  </a>
+                  .
                 </>
               ) : (
                 <>
                   You've used all <strong>{ACCOUNT_TRIALS} of {ACCOUNT_TRIALS}</strong> free tests from other countries this month.
-                  They come back on {trialsResetDate()}. The US and UK are always free. <a href="/pricing">Get Pro</a> to test
-                  from every country now, $9/month.
+                  They come back on {trialsResetDate()}. The US and UK are always free. To test from every country now:{' '}
+                  <a href="/pricing?buy=pass">
+                    <strong>$1.99 for 24 hours</strong>
+                  </a>
+                  , or <a href="/pricing">Pro</a> at $9/month.
                 </>
               )}
             </p>
@@ -2028,9 +2042,13 @@ function App() {
             </button>
             {exampleLocked.length > 0 && (
               <p className="text-xs text-slate-600">
-                {trialsLeft > 0
-                  ? `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
-                  : `To see ${exampleLocked}, get Pro.`}
+                {trialsLeft > 0 ? (
+                  `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
+                ) : (
+                  <>
+                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">every country for 24 hours, $1.99</a>.
+                  </>
+                )}
               </p>
             )}
           </div>
