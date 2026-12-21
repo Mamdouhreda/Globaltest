@@ -85,6 +85,42 @@ func looksBlocked(page pageText) bool {
 	return false
 }
 
+// challengePhrases are wording from bot checks that clear on their own in a
+// real browser after a few seconds, unlike a flat block page.
+var challengePhrases = []string{
+	"performing security verification",
+	"checking your browser before accessing",
+	"checking if the site connection is secure",
+	"verifying you are human",
+	"verify you are human by completing the action below",
+	"this page is displayed while the website verifies you are not a bot",
+}
+
+// looksLikeChallenge reports whether the page is a bot check that may still
+// let the browser through, such as Cloudflare's "Just a moment..." page.
+// A hard block ("Sorry, you have been blocked") is not one: waiting won't
+// change it. openiconlibrary.com on 20 Dec passed the check in one country
+// after 5s and was captured mid-check in the other.
+func looksLikeChallenge(page pageText, r pageResponse) bool {
+	title := strings.ToLower(strings.TrimSpace(page.Title))
+	text := strings.ToLower(strings.TrimSpace(page.Text))
+	if strings.Contains(text, "sorry, you have been blocked") || strings.Contains(text, "you are unable to access") {
+		return false
+	}
+	if title == "just a moment..." || strings.EqualFold(r.CFMitigated, "challenge") {
+		return true
+	}
+	if len(text) > blockedPageMaxText {
+		return false
+	}
+	for _, phrase := range challengePhrases {
+		if strings.Contains(text, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
 // pageResponse is what the server sent for the page itself (the main frame's
 // last document response, after any redirects).
 type pageResponse struct {

@@ -1620,7 +1620,7 @@ function App() {
     if (loaded === 0 && limitCount > 0) {
       summary = "You've used today's free tests";
     } else if (loaded === 0 && blockedCount > 0) {
-      summary = "The site's firewall blocked our test browser";
+      summary = "The site's firewall blocks automated browsers, so ours was turned away. Real visitors are most likely fine";
     } else if (loaded === 0 && nonPublicSite(testedUrl)) {
       summary = "This looks like a staging or internal site, so it couldn't be opened from outside its network";
     } else if (loaded === 0) {
@@ -2337,8 +2337,8 @@ function ResultCard({
       )}
       {blocked && (
         <p className="blocked-note">
-          {hostName(site)}'s firewall turned away our cloud browser. Real visitors in {region.label} most likely see the
-          site fine.
+          {hostName(site)}'s firewall blocks automated browsers running in data centres, which is how we test, so it
+          turned ours away. This isn't a fault with your site: real visitors in {region.label} most likely see it fine.
           {freeTry && " This didn't use up a free test."}
         </p>
       )}

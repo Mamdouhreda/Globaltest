@@ -32,6 +32,27 @@ func TestLooksBlocked(t *testing.T) {
 	}
 }
 
+func TestLooksLikeChallenge(t *testing.T) {
+	cases := []struct {
+		name string
+		page pageText
+		resp pageResponse
+		want bool
+	}{
+		{"just a moment", pageText{"Just a moment...", ""}, pageResponse{Status: 403}, true},
+		{"verifying, site's own title", pageText{"openiconlibrary.com", "openiconlibrary.com\nPerforming security verification\nThis website uses a security service to protect against malicious bots. This page is displayed while the website verifies you are not a bot.\nVerifying..."}, pageResponse{}, true},
+		{"challenge header, blank page", pageText{"", ""}, pageResponse{Status: 403, CFMitigated: "challenge"}, true},
+		{"hard block", pageText{"Attention Required! | Cloudflare", "Sorry, you have been blocked\nYou are unable to access iptvv.ca"}, pageResponse{Status: 403}, false},
+		{"plain forbidden", pageText{"403 Forbidden", "Forbidden"}, pageResponse{Status: 403}, false},
+		{"real page", pageText{"Shadow Line", "Welcome to Shadow Line"}, pageResponse{Status: 200}, false},
+	}
+	for _, c := range cases {
+		if got := looksLikeChallenge(c.page, c.resp); got != c.want {
+			t.Errorf("%s: looksLikeChallenge = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestResponseBlocked(t *testing.T) {
 	cases := []struct {
 		name string

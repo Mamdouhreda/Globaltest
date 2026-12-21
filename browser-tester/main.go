@@ -261,6 +261,52 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", bodyErr)
 	}
 
+	// readPage reads the page's title and text and what the server sent for
+	// it. Reading only decides how the result is described, so a failure
+	// leaves them empty rather than failing the test.
+	readPage := func() (pageText, pageResponse) {
+		var text pageText
+		if err := chromedp.Run(taskCtx, chromedp.Evaluate(pageTextScript, &text)); err != nil {
+			log.Printf("page text skipped: %v", err)
+		}
+		var response pageResponse
+		var tree *page.FrameTree
+		if err := chromedp.Run(taskCtx, chromedp.ActionFunc(func(ctx context.Context) error {
+			var err error
+			tree, err = page.GetFrameTree().Do(ctx)
+			return err
+		})); err != nil {
+			log.Printf("frame tree skipped: %v", err)
+		} else {
+			responsesMu.Lock()
+			response = responses[tree.Frame.ID]
+			responsesMu.Unlock()
+		}
+		return text, response
+	}
+
+	// Some bot checks, like Cloudflare's "Just a moment...", let a real
+	// browser through after a few seconds. Wait for that instead of taking
+	// a screenshot of the check. A hard block won't change, so it isn't
+	// waited on.
+	passedChallenge := false
+	if text, response := readPage(); looksLikeChallenge(text, response) {
+		log.Printf("bot check on the page, waiting up to %s for it to clear", challengeWait)
+		waitCtx, waitCancel := context.WithTimeout(taskCtx, challengeWait)
+		for looksLikeChallenge(text, response) && chromedp.Run(waitCtx, chromedp.Sleep(time.Second)) == nil {
+			text, response = readPage()
+		}
+		waitCancel()
+		passedChallenge = !looksLikeChallenge(text, response)
+		log.Printf("bot check cleared: %v", passedChallenge)
+		if passedChallenge {
+			// The site comes in as a new page: let it get a body first.
+			bodyCtx, bodyCancel := context.WithTimeout(taskCtx, 5*time.Second)
+			_ = chromedp.Run(bodyCtx, chromedp.WaitReady("body", chromedp.ByQuery))
+			bodyCancel()
+		}
+	}
+
 	if err := chromedp.Run(taskCtx,
 		chromedp.ActionFunc(func(context.Context) error {
 			responseTime = time.Since(start)
@@ -268,7 +314,9 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		}),
 		chromedp.Evaluate(loadTimeScript, &loadEventEnd),
 		chromedp.ActionFunc(func(context.Context) error {
-			if loadEventEnd > 0 {
+			// After a bot check the page's own timing starts at the
+			// check's reload, so the time since the start is the truer one.
+			if loadEventEnd > 0 && !passedChallenge {
 				responseTime = time.Duration(loadEventEnd * float64(time.Millisecond))
 			}
 			return nil
@@ -281,25 +329,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", err)
 	}
 
-	// Reading the page's text only decides how the result is described, so
-	// failing to read it doesn't fail the test.
-	var text pageText
-	if err := chromedp.Run(taskCtx, chromedp.Evaluate(pageTextScript, &text)); err != nil {
-		log.Printf("page text skipped: %v", err)
-	}
-	var response pageResponse
-	var tree *page.FrameTree
-	if err := chromedp.Run(taskCtx, chromedp.ActionFunc(func(ctx context.Context) error {
-		var err error
-		tree, err = page.GetFrameTree().Do(ctx)
-		return err
-	})); err != nil {
-		log.Printf("frame tree skipped: %v", err)
-	} else {
-		responsesMu.Lock()
-		response = responses[tree.Frame.ID]
-		responsesMu.Unlock()
-	}
+	text, response := readPage()
 	blocked := looksBlocked(text) || responseBlocked(response)
 
 	// Accept a cookie banner and screenshot the page behind it, keeping the
@@ -435,6 +465,10 @@ func recordScroll(ctx context.Context) ([]byte, error) {
 // screenshotSettle is how long a page gets to finish drawing before its
 // screenshot, after its load time has been measured.
 const screenshotSettle = 3 * time.Second
+
+// challengeWait is how long a bot check that a real browser passes on its
+// own gets to clear. Cloudflare's usually takes about 5s.
+const challengeWait = 15 * time.Second
 
 // loadTimeScript reads the page's own Navigation Timing: milliseconds from
 // the start of navigation to the end of the load event, or -1 if the page
