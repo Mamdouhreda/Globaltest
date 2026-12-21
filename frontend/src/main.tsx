@@ -1744,20 +1744,12 @@ function App() {
         </h1>
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
           Real Chrome browsers open your site in the countries you pick.{' '}
-          <strong className="font-semibold text-slate-900">The US and UK are free, no sign-up.</strong> Every other country, with
-          page videos and{' '}
-          <a href="/live-browser" className="underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
-            live browsing
-          </a>
-:{' '}
-          <a href="/pricing?buy=pass" className="font-semibold text-[#b42a0e] underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
-            $1.99 for 24 hours
-          </a>
-          , or{' '}
+          <strong className="font-semibold text-slate-900">The US and UK are free, no sign-up.</strong> Every other country
+          from{' '}
           <a href="/pricing" className="font-semibold text-[#b42a0e] underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
-            Pro at $9 a month
-          </a>{' '}
-          if you test often.
+            $1.99
+          </a>
+          .
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 flex w-full max-w-3xl flex-col items-center gap-3">
@@ -1858,12 +1850,8 @@ function App() {
           )}
           {plan === 'free' && account.signedIn === false && needAccount.length === 0 && !isSubmitting && (
             <p className="plan-line">
-              The US and UK are free, no sign-up. Every other country:{' '}
-              <a href="/pricing?buy=pass">
-                <strong>$1.99 for 24 hours</strong>
-              </a>
-, or <a href="/pricing">Pro at $9/month</a>. Or <SignUpLink>sign up free</SignUpLink> to try{' '}
-              {ACCOUNT_TRIALS} a month.
+              The US and UK are free. Other countries from <a href="/pricing">$1.99</a>, or{' '}
+              <SignUpLink>sign up free</SignUpLink> to try {ACCOUNT_TRIALS} a month.
             </p>
           )}
           {/* A free account always sees how many tests from other countries it
@@ -1877,7 +1865,7 @@ function App() {
                   <a href="/pricing?buy=pass">
                     <strong>Every country for 24 hours, $1.99</strong>
                   </a>
-                  , or <a href="/pricing">Pro at $9/month</a> if you test often.
+                  .
                 </>
               ) : (
                 <>
@@ -2051,8 +2039,7 @@ function App() {
                   `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
                 ) : (
                   <>
-                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">$1.99 for 24 hours</a> or{' '}
-                    <a href="/pricing">Pro at $9 a month</a>.
+                    To see {exampleLocked} for your own site: other countries from <a href="/pricing">$1.99</a>.
                   </>
                 )}
               </p>
