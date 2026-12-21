@@ -2150,7 +2150,7 @@ function App() {
                   `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
                 ) : (
                   <>
-                    To see {exampleLocked} for your own site: other countries from <a href="/pricing">$1.99</a>.
+                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">all 24 for a day at $1.99</a>.
                   </>
                 )}
               </p>

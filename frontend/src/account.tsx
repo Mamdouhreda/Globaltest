@@ -248,7 +248,7 @@ function GetProLink() {
   const plan = usePlan();
   if (plan === 'pro' || window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/pricing') return null;
   return (
-    <a href="/pricing" className="site-nav-cta hidden items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold lg:inline-flex">
+    <a href="/pricing" className="site-nav-cta hidden items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold lg:inline-flex">
       Get Pro
       <span className="rounded-full bg-white px-1.5 text-xs font-extrabold text-[#c2300f]">$9</span>
     </a>

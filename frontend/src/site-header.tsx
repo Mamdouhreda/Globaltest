@@ -28,7 +28,7 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
     const onPointer = (event: PointerEvent) => {
       if (barRef.current && !barRef.current.contains(event.target as Node)) setOpen(false);
     };
-    const onResize = () => window.matchMedia('(min-width: 768px)').matches && setOpen(false);
+    const onResize = () => window.matchMedia('(min-width: 1100px)').matches && setOpen(false);
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPointer);
     window.addEventListener('resize', onResize);
@@ -45,7 +45,7 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
 
   return (
     <div ref={barRef} className="site-header relative z-30 mx-auto max-w-6xl">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 min-[1100px]:grid-cols-[1fr_auto_1fr]">
         {/* Small phones (under 380px) get a smaller name, and the smallest
             (under 340px) the flags alone, so the logo, Sign up and the menu
             fit on one line without the page scrolling sideways. */}
@@ -60,7 +60,7 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
           </span>
         </a>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 text-sm font-semibold md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 text-sm font-semibold min-[1100px]:flex">
           {links.map((link) => (
             <a
               key={link.href}
@@ -82,7 +82,7 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
           {account}
           <button
             type="button"
-            className="site-menu-button md:hidden"
+            className="site-menu-button min-[1100px]:hidden"
             aria-expanded={open}
             aria-controls="site-menu"
             aria-label={open ? 'Close menu' : 'Open menu'}
@@ -95,7 +95,7 @@ export function SiteHeader({ flags, account }: { flags?: React.ReactNode[]; acco
         </div>
       </div>
 
-      <nav id="site-menu" aria-label="Main" className={`site-menu md:hidden ${open ? 'is-open' : ''}`} hidden={!open}>
+      <nav id="site-menu" aria-label="Main" className={`site-menu min-[1100px]:hidden ${open ? 'is-open' : ''}`} hidden={!open}>
         {links.map((link) => (
           <a
             key={link.href}
