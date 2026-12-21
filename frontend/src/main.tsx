@@ -24,7 +24,7 @@ import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
 import { endLiveSession, LiveButton, LiveDialog } from './live';
 import { SiteHeader } from './site-header';
-import { PassLink,
+import { refreshPlan, PassLink,
   AccountButton,
   AccountProvider,
   authHeaders,
@@ -790,7 +790,7 @@ function CountryPicker({
                           {region.soon ? (
                             <span className="picker-soon">Soon</span>
                           ) : isLocked && !checked ? (
-                            <span className="picker-pro">Pro</span>
+                            <span className="picker-pro">$1.99</span>
                           ) : offerTrial && isProCountry(region.value) ? (
                             <span className="picker-pro picker-free-try">{signedOut ? 'Free with account' : 'Free'}</span>
                           ) : (
@@ -808,19 +808,19 @@ function CountryPicker({
           </div>
 
           {upsell && (
-            <div role="status" className="picker-upsell">
+            <div role="status" className="picker-upsell" data-region={REGIONS.find((region) => region.label === upsell)?.value}>
               <p>
                 {plan === 'free' && pickLimit > 0 ? (
                   <>
                     {signedOut
                       ? `A free account tests from ${ACCOUNT_TRIALS} other countries a month, and you've picked ${ACCOUNT_TRIALS}.`
                       : `Your ${pickLimit === 1 ? 'free test this month is' : `${pickLimit} free tests this month are`} already picked.`}{' '}
-                    To test from <strong>{upsell}</strong> as well, get Pro: all {proCount + FREE_COUNTRIES.size} countries at once.
+                    To test from <strong>{upsell}</strong> as well, get all {proCount + FREE_COUNTRIES.size} countries for 24 hours.
                   </>
                 ) : plan === 'free' ? (
                   <>
-                    You've used your {ACCOUNT_TRIALS} free tests this month. They come back on {trialsResetDate()}, or get
-                    Pro to test from <strong>{upsell}</strong> any time.
+                    You've used your {ACCOUNT_TRIALS} free tests this month. They come back on {trialsResetDate()}, or test
+                    from <strong>{upsell}</strong> now with every country for 24 hours.
                   </>
                 ) : (
                   <>
@@ -829,10 +829,12 @@ function CountryPicker({
                   </>
                 )}
               </p>
-              <a href="/pricing" className="picker-upsell-cta">
-                Get Pro, $9/month
+              <a href="/pricing?buy=pass" className="picker-upsell-cta">
+                24 hours, $1.99
               </a>
-              <PassLink />
+              <a href="/pricing" className="pass-link">
+                or Pro, $9/month
+              </a>
             </div>
           )}
 
@@ -1314,6 +1316,42 @@ function PauseIcon() {
   );
 }
 
+// The test a visitor was setting up when they went to buy a pass or Pro, so
+// it can run as soon as they're back from Stripe. Kept in localStorage for an
+// hour: Stripe sends them back to this tab, but sign-in on the way can open
+// another.
+const CHECKOUT_TEST_KEY = 'checkoutTest';
+const CHECKOUT_TEST_LIFETIME = 60 * 60 * 1000;
+
+function rememberCheckoutTest(url: string, regions: string[]) {
+  try {
+    localStorage.setItem(CHECKOUT_TEST_KEY, JSON.stringify({ url, regions, at: Date.now() }));
+  } catch {
+    // Private browsing can refuse storage; the visitor just starts again.
+  }
+}
+
+function takeCheckoutTest(): { url: string; regions: string[] } | null {
+  try {
+    const raw = localStorage.getItem(CHECKOUT_TEST_KEY);
+    localStorage.removeItem(CHECKOUT_TEST_KEY);
+    const saved = raw ? (JSON.parse(raw) as { url?: unknown; regions?: unknown; at?: unknown }) : null;
+    if (!saved || typeof saved.at !== 'number' || Date.now() - saved.at > CHECKOUT_TEST_LIFETIME) return null;
+    const regions = Array.isArray(saved.regions) ? saved.regions.filter((region): region is string => REGIONS.some((r) => r.value === region)) : [];
+    return { url: typeof saved.url === 'string' ? saved.url : '', regions };
+  } catch {
+    return null;
+  }
+}
+
+// Back from Stripe: "?pass=welcome" or "?pro=welcome" on the address.
+function readWelcome(): 'pass' | 'pro' | null {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('pass') === 'welcome') return 'pass';
+  if (params.get('pro') === 'welcome') return 'pro';
+  return null;
+}
+
 function App() {
   const [url, setUrl] = useState(LINKED_TEST.url);
   const [urlError, setUrlError] = useState('');
@@ -1540,6 +1578,61 @@ function App() {
     void startTest(target, regions, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingTest, account.signedIn, account.left, plan]);
+
+  // On the way to pricing, remember the test being set up, with the country
+  // whose offer was clicked, so it runs once they've paid (below).
+  const draftRef = useRef({ url, selected });
+  draftRef.current = { url, selected };
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!link || new URL(link.href, window.location.href).pathname.replace(/\.html$/, '') !== '/pricing') return;
+      const extra = link.closest('[data-region]')?.getAttribute('data-region');
+      const { url: draftUrl, selected: draftRegions } = draftRef.current;
+      rememberCheckoutTest(draftUrl, extra && !draftRegions.includes(extra) ? [...draftRegions, extra] : draftRegions);
+    };
+    document.addEventListener('click', onClick, { capture: true });
+    return () => document.removeEventListener('click', onClick, { capture: true });
+  }, []);
+
+  // Back from paying: say so, and run the test they were setting up once the
+  // new plan has loaded. Stripe's webhook can land a moment after the
+  // visitor, so ask for the plan again a few times until it shows.
+  const [welcome] = useState(readWelcome);
+  const [welcomeReady, setWelcomeReady] = useState(false);
+  const [welcomeSlow, setWelcomeSlow] = useState(false);
+  useEffect(() => {
+    if (!welcome) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('pass');
+    params.delete('pro');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+  }, [welcome]);
+  useEffect(() => {
+    if (!welcome || welcomeReady || plan === null) return;
+    if (plan === 'pro') {
+      setWelcomeReady(true);
+      const saved = takeCheckoutTest();
+      if (!saved || saved.regions.length === 0) return;
+      setSelected(saved.regions);
+      setUrl(saved.url);
+      const target = normalizeUrl(saved.url);
+      if (target) void startTest(target, saved.regions, false);
+      return;
+    }
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      refreshPlan();
+      if (tries >= 10) {
+        window.clearInterval(timer);
+        setWelcomeSlow(true);
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [welcome, welcomeReady, plan]);
 
   const resultRegions = REGIONS.filter((region) => region.value in results);
   const finished = resultRegions.filter((region) => results[region.value].state !== 'running').length;
@@ -1847,6 +1940,18 @@ function App() {
               </a>
               <PassLink />
             </div>
+          )}
+          {welcome && (
+            <p role="status" className="trial-note">
+              {!welcomeReady && welcomeSlow
+                ? "Thanks! Your payment is still being confirmed. Refresh this page in a minute; if nothing changes, email support@testglobally.com."
+                : !welcomeReady
+                ? 'Thanks! Confirming your payment…'
+                : welcome === 'pass'
+                  ? 'Your 24-hour pass is on: every country, video and live browsing.'
+                  : "You're on Pro: every country, video and live browsing."}{' '}
+              {welcomeReady && !welcomeSlow && (testedUrl ? 'Your test is running below.' : 'Pick any countries and test.')}
+            </p>
           )}
           {plan === 'free' && account.signedIn === false && needAccount.length === 0 && !isSubmitting && (
             <p className="plan-line">

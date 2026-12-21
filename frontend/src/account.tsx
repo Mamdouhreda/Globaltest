@@ -80,10 +80,28 @@ async function fetchMe(): Promise<Me> {
   }
 }
 
+// refreshPlan asks /me again, for a page that knows the plan just changed:
+// back from Stripe, the webhook that records the payment can land a moment
+// after the visitor does.
+const planListeners = new Set<() => void>();
+export function refreshPlan(): void {
+  planRequest = undefined;
+  planListeners.forEach((listener) => listener());
+}
+
 // The signed-in visitor's /me answer: null while loading or signed out.
 function useMe(): { signedIn: boolean | null; me: Me | null } {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const [me, setMe] = React.useState<Me | null>(null);
+  const [version, setVersion] = React.useState(0);
+
+  React.useEffect(() => {
+    const listener = () => setVersion((v) => v + 1);
+    planListeners.add(listener);
+    return () => {
+      planListeners.delete(listener);
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!isLoaded) return;
@@ -102,7 +120,7 @@ function useMe(): { signedIn: boolean | null; me: Me | null } {
     return () => {
       cancelled = true;
     };
-  }, [isLoaded, isSignedIn, userId]);
+  }, [isLoaded, isSignedIn, userId, version]);
 
   return { signedIn: isLoaded ? Boolean(isSignedIn) : null, me };
 }
