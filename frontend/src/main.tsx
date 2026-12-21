@@ -1749,11 +1749,15 @@ function App() {
           <a href="/live-browser" className="underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
             live browsing
           </a>
-          , is{' '}
+:{' '}
           <a href="/pricing?buy=pass" className="font-semibold text-[#b42a0e] underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
             $1.99 for 24 hours
           </a>
-          .
+          , or{' '}
+          <a href="/pricing" className="font-semibold text-[#b42a0e] underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
+            Pro at $9 a month
+          </a>{' '}
+          if you test often.
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 flex w-full max-w-3xl flex-col items-center gap-3">
@@ -1858,7 +1862,8 @@ function App() {
               <a href="/pricing?buy=pass">
                 <strong>$1.99 for 24 hours</strong>
               </a>
-              , no subscription. Or <SignUpLink>sign up free</SignUpLink> to try {ACCOUNT_TRIALS} a month.
+, or <a href="/pricing">Pro at $9/month</a>. Or <SignUpLink>sign up free</SignUpLink> to try{' '}
+              {ACCOUNT_TRIALS} a month.
             </p>
           )}
           {/* A free account always sees how many tests from other countries it
@@ -1872,7 +1877,7 @@ function App() {
                   <a href="/pricing?buy=pass">
                     <strong>Every country for 24 hours, $1.99</strong>
                   </a>
-                  .
+                  , or <a href="/pricing">Pro at $9/month</a> if you test often.
                 </>
               ) : (
                 <>
@@ -2046,7 +2051,8 @@ function App() {
                   `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
                 ) : (
                   <>
-                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">every country for 24 hours, $1.99</a>.
+                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">$1.99 for 24 hours</a> or{' '}
+                    <a href="/pricing">Pro at $9 a month</a>.
                   </>
                 )}
               </p>
