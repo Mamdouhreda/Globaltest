@@ -65,7 +65,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
 // One /me request per page and signed-in user, shared by every component
 // that asks (the header badge and the pricing cards both do).
 // A free account also gets a few free tests a month from Pro countries.
-// A day pass ($2, 24 hours) comes back as plan "pass": it opens what Pro
+// A day pass ($1.99, 24 hours) comes back as plan "pass": it opens what Pro
 // does, so the page treats it as Pro (usePlan), and usePass says how long
 // it has left.
 type Me = { plan: Plan | 'pass'; proTrialsLeft?: number; passUntil?: number; passTestsLeft?: number };
@@ -178,7 +178,7 @@ export function passTimeLeft(until: number): string {
 export function PassLink() {
   return (
     <a href="/pricing?buy=pass" className="pass-link">
-      or 24 hours for $2, no subscription
+      or 24 hours for $1.99, no subscription
     </a>
   );
 }

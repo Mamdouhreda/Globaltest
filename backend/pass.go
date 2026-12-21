@@ -15,14 +15,14 @@ import (
 	"github.com/stripe/stripe-go/v84"
 )
 
-// The day pass is a one-off $2 payment for someone with one site to check
+// The day pass is a one-off $1.99 payment for someone with one site to check
 // once, for whom $9 a month is too much. For 24 hours it unlocks what Pro
 // does (every country, video, live browsing), with its own smaller caps. It
 // is a Stripe Checkout in payment mode, not a subscription: nothing renews.
 // The webhook records passStart and passUntil on the user's row.
 
 const (
-	passPriceCents   = 200
+	passPriceCents   = 199
 	passLength       = 24 * time.Hour
 	passTests        = 50
 	passLiveSessions = 3
@@ -30,8 +30,8 @@ const (
 )
 
 const (
-	passLimitMessage     = "You've used this pass's 50 tests. Get another $2 pass, or Pro for 1,000 a month."
-	passLiveLimitMessage = "You've used this pass's 3 live sessions. Get another $2 pass, or Pro for 12 a month."
+	passLimitMessage     = "You've used this pass's 50 tests. Get another $1.99 pass, or Pro for 1,000 a month."
+	passLiveLimitMessage = "You've used this pass's 3 live sessions. Get another $1.99 pass, or Pro for 12 a month."
 )
 
 // hasPass reports whether a day pass is running.

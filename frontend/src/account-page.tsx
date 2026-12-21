@@ -171,7 +171,7 @@ function Account() {
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro, $9/month: 1,000 tests'}
         </button>
         <button type="button" onClick={() => billing('pass')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
-          Add 24 hours, $2
+          Add 24 hours, $1.99
         </button>
         {actionError && <ErrorText>{actionError}</ErrorText>}
       </Card>
@@ -192,7 +192,7 @@ function Account() {
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro'}
         </button>
         <button type="button" onClick={() => billing('pass')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
-          Or 24 hours for $2, no subscription
+          Or 24 hours for $1.99, no subscription
         </button>
         {details.hasBilling && (
           <button type="button" onClick={() => billing('portal')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">

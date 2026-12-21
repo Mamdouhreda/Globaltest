@@ -44,7 +44,7 @@ const PLANS: Plan[] = [
   {
     name: '24-hour pass',
     tagline: 'One site to check today? Pay once.',
-    monthly: 2,
+    monthly: 1.99,
     per: 'once',
     note: 'No subscription, nothing to cancel',
     cta: 'Get a pass',
@@ -198,7 +198,7 @@ function PassButton() {
   }, [isLoaded, isSignedIn, plan, pass, buy, signInFirst]);
 
   const onPro = plan === 'pro' && !pass;
-  const label = busy ? 'Opening Stripe…' : pass ? 'Add 24 hours, $2' : 'Get a pass, $2';
+  const label = busy ? 'Opening Stripe…' : pass ? 'Add 24 hours, $1.99' : 'Get a pass, $1.99';
   return (
     <>
       <button
@@ -324,7 +324,7 @@ function Pricing() {
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
           Test your site from the US and UK for free. A free account adds 5 tests a month from 22 more countries. Need
-          them all today? A 24-hour pass is $2, once. Testing often? Pro unlocks everything for $9 a month.
+          them all today? A 24-hour pass is $1.99, once. Testing often? Pro unlocks everything for $9 a month.
         </p>
       </div>
 
