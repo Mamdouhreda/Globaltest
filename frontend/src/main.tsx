@@ -815,7 +815,7 @@ function CountryPicker({
                     {signedOut
                       ? `A free account tests from ${ACCOUNT_TRIALS} other countries a month, and you've picked ${ACCOUNT_TRIALS}.`
                       : `Your ${pickLimit === 1 ? 'free test this month is' : `${pickLimit} free tests this month are`} already picked.`}{' '}
-                    To test from <strong>{upsell}</strong> as well, get all {proCount + FREE_COUNTRIES.size} countries for 24 hours.
+                    To test from <strong>{upsell}</strong> as well, get all countries for 24 hours.
                   </>
                 ) : plan === 'free' ? (
                   <>
@@ -1836,25 +1836,7 @@ function App() {
           See your website from another country
         </h1>
         <p className="mt-3 max-w-3xl text-base text-slate-700 sm:text-lg">
-          Real Chrome browsers open your site in the countries you pick.{' '}
-          <strong className="font-semibold text-slate-900">The US and UK are free.</strong>{' '}
-          {/* Pro and pass holders have every country; a signed-in free
-              account already has its 5 tests, so only the pass is offered. */}
-          {plan !== 'pro' && (
-            <>
-              Other countries:{' '}
-              {account.signedIn ? (
-                `${ACCOUNT_TRIALS} free tests a month with your account`
-              ) : (
-                <SignUpLink>sign up for {ACCOUNT_TRIALS} free tests a month</SignUpLink>
-              )}
-              , or{' '}
-              <a href="/pricing?buy=pass" className="font-semibold text-[#b42a0e] underline decoration-[#d03011]/40 underline-offset-2 hover:decoration-[#d03011]">
-                all 24 for a day at $1.99
-              </a>
-              .
-            </>
-          )}
+          Real Chrome browsers open your site in the countries you pick.
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-8 flex w-full max-w-3xl flex-col items-center gap-3">
@@ -1963,6 +1945,12 @@ function App() {
                   ? 'Your 24-hour pass is on: every country, video and live browsing.'
                   : "You're on Pro: every country, video and live browsing."}{' '}
               {welcomeReady && !welcomeSlow && (testedUrl ? 'Your test is running below.' : 'Pick any countries and test.')}
+            </p>
+          )}
+          {plan === 'free' && account.signedIn === false && needAccount.length === 0 && !isSubmitting && (
+            <p className="plan-line">
+              The US and UK are free. Other countries: <SignUpLink>sign up for {ACCOUNT_TRIALS} free tests a month</SignUpLink>, or{' '}
+              <a href="/pricing?buy=pass">all countries for a day at $1.99</a>.
             </p>
           )}
           {/* A free account always sees how many tests from other countries it
@@ -2150,7 +2138,7 @@ function App() {
                   `To see ${exampleLocked}, test your own site: you have a free test from another country this month.`
                 ) : (
                   <>
-                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">all 24 for a day at $1.99</a>.
+                    To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">all countries for a day at $1.99</a>.
                   </>
                 )}
               </p>
