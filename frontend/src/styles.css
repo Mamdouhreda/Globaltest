@@ -3159,3 +3159,16 @@
     color: #166534;
   }
 }
+
+/* The one-off pass, offered beside Pro (PassLink in account.tsx) */
+.pass-link {
+  color: #b42a0e;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.pass-link:hover {
+  color: #8e210b;
+}

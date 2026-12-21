@@ -115,6 +115,10 @@ type account struct {
 	// are counted per billing month, from the day they paid.
 	PeriodStart int64
 	PeriodEnd   int64
+	// A day pass (pass.go): when the latest one started and when it runs out
+	// (Unix seconds). Zero for someone who never bought one.
+	PassStart int64
+	PassUntil int64
 }
 
 // isPro counts a failed renewal (past_due) as still Pro while Stripe retries
@@ -161,6 +165,12 @@ func loadAccount(ctx context.Context, userID string) (account, error) {
 	}
 	if v, ok := out.Item["periodEnd"].(*types.AttributeValueMemberN); ok {
 		a.PeriodEnd, _ = strconv.ParseInt(v.Value, 10, 64)
+	}
+	if v, ok := out.Item["passStart"].(*types.AttributeValueMemberN); ok {
+		a.PassStart, _ = strconv.ParseInt(v.Value, 10, 64)
+	}
+	if v, ok := out.Item["passUntil"].(*types.AttributeValueMemberN); ok {
+		a.PassUntil, _ = strconv.ParseInt(v.Value, 10, 64)
 	}
 	return a, nil
 }
@@ -268,6 +278,14 @@ func receiveMe(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.isPro() {
 		writeJSON(w, map[string]any{"plan": "pro"})
+		return
+	}
+	if now := time.Now().UTC(); a.hasPass(now) {
+		used, err := readCounter(r.Context(), passCounter(a).key)
+		if err != nil {
+			log.Printf("me: pass: %v", err)
+		}
+		writeJSON(w, map[string]any{"plan": "pass", "passUntil": a.PassUntil, "passTestsLeft": max(0, passTests-used)})
 		return
 	}
 	left, err := proTrialsLeft(r.Context(), userID, time.Now().UTC())
@@ -397,6 +415,16 @@ func receiveStripeWebhook(w http.ResponseWriter, r *http.Request) {
 		var session stripe.CheckoutSession
 		if err := json.Unmarshal(event.Data.Raw, &session); err != nil {
 			http.Error(w, "bad event", http.StatusBadRequest)
+			return
+		}
+		if session.Mode == stripe.CheckoutSessionModePayment && session.Metadata["kind"] == passKind {
+			if err := passPaid(r.Context(), session); err != nil {
+				// A non-2xx makes Stripe retry the webhook later.
+				log.Printf("stripe webhook: pass: %v", err)
+				http.Error(w, "couldn't record pass", http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
 			return
 		}
 		if session.Mode != stripe.CheckoutSessionModeSubscription || session.Subscription == nil {

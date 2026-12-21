@@ -10,7 +10,9 @@ import './styles.css';
 // (backend/account.go) keeps Pro on until the paid-for month runs out.
 
 type Details = {
-  plan: 'free' | 'pro';
+  plan: 'free' | 'pro' | 'pass';
+  // When a running 24-hour pass ends (Unix seconds)
+  passUntil?: number;
   status?: string;
   periodEnd?: number;
   endsAt?: number;
@@ -102,7 +104,7 @@ function Account() {
     }
   };
 
-  const billing = async (kind: 'checkout' | 'portal') => {
+  const billing = async (kind: 'checkout' | 'portal' | 'pass') => {
     setBusy('billing');
     setActionError('');
     try {
@@ -141,6 +143,41 @@ function Account() {
   const email = user?.primaryEmailAddress?.emailAddress;
   const signedInAs = email && <p className="mt-1 text-sm text-slate-500">Signed in as {email}</p>;
 
+  if (details.plan === 'pass') {
+    const limit = details.testsLimit ?? 50;
+    const ends = details.passUntil ? new Date(details.passUntil * 1000) : undefined;
+    return (
+      <Card>
+        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Your plan</p>
+        <h2 className="mt-1 text-2xl font-bold text-[#3a1408]">24-hour pass</h2>
+        {signedInAs}
+        <p className="mt-4 text-sm text-slate-700">
+          Every country, the scrolling video and live browsing
+          {ends && <> until <strong>{ends.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</strong></>}. It
+          doesn't renew, so there's nothing to cancel.
+        </p>
+        <div className="mt-6">
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="font-semibold text-[#3a1408]">Tests on this pass</span>
+            <span className="text-slate-600">
+              {details.testsUsed} of {limit}
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#fde3dc]" role="progressbar" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={details.testsUsed} aria-label="Tests used on this pass">
+            <div className="h-full rounded-full bg-[#d03011]" style={{ width: `${Math.min(100, Math.round((details.testsUsed / limit) * 100))}%` }} />
+          </div>
+        </div>
+        <button type="button" onClick={() => billing('checkout')} disabled={busy !== ''} className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70">
+          {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro, $9/month: 1,000 tests'}
+        </button>
+        <button type="button" onClick={() => billing('pass')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
+          Add 24 hours, $2
+        </button>
+        {actionError && <ErrorText>{actionError}</ErrorText>}
+      </Card>
+    );
+  }
+
   if (details.plan === 'free') {
     return (
       <Card>
@@ -153,6 +190,9 @@ function Account() {
         </p>
         <button type="button" onClick={() => billing('checkout')} disabled={busy !== ''} className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70">
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro'}
+        </button>
+        <button type="button" onClick={() => billing('pass')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
+          Or 24 hours for $2, no subscription
         </button>
         {details.hasBilling && (
           <button type="button" onClick={() => billing('portal')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">

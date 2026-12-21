@@ -42,6 +42,9 @@ const (
 	// A Stripe checkout was opened, and one was paid.
 	statCheckoutStarted = "checkout_started"
 	statPaid            = "paid"
+	// The $2 day pass (pass.go).
+	statPassCheckoutStarted = "pass_checkout_started"
+	statPassPaid            = "pass_paid"
 )
 
 // browserStats are the events the browser may count through POST /event,

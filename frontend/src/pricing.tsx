@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
-import { AccountButton, AccountProvider, countEvent, goToBilling, usePlan } from './account';
+import { AccountButton, AccountProvider, countEvent, goToBilling, passTimeLeft, usePass, usePlan } from './account';
 import msnUs from './assets/example-msn-us.png';
 import msnBrazil from './assets/example-msn-brazil.png';
 import msnGermany from './assets/example-msn-germany.png';
@@ -15,6 +15,8 @@ type Plan = {
   tagline: string;
   // Dollars per month; 0 for the free plan
   monthly: number;
+  // What the price is for, when it isn't a month
+  per?: string;
   note: string;
   cta: string;
   // Where the button goes; left out while the plan can't be bought yet
@@ -37,6 +39,21 @@ const PLANS: Plan[] = [
       '12 tests a day (1 test = 1 country)',
       'Screenshot and load time',
       'Results kept for 1 day',
+    ],
+  },
+  {
+    name: '24-hour pass',
+    tagline: 'One site to check today? Pay once.',
+    monthly: 2,
+    per: 'once',
+    note: 'No subscription, nothing to cancel',
+    cta: 'Get a pass',
+    features: [
+      'Every country, for 24 hours',
+      '50 tests (1 test = 1 country)',
+      'Scrolling video of the whole page',
+      'Live browser in the country, 3 sessions',
+      'Buy another any time to add 24 hours',
     ],
   },
   {
@@ -71,6 +88,9 @@ function ProButton() {
   const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
   const plan = usePlan();
+  // A day pass shows as Pro elsewhere, but here its holder can still subscribe.
+  const pass = usePass();
+  const onPro = plan === 'pro' && !pass;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
 
@@ -92,24 +112,24 @@ function ProButton() {
     params.delete('checkout');
     const rest = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
-    if (plan === 'free') go('checkout');
-  }, [isSignedIn, plan, go]);
+    if (!onPro) go('checkout');
+  }, [isSignedIn, plan, onPro, go]);
 
   const onClick = () => {
-    if (plan !== 'pro') countEvent('get_pro_click');
+    if (!onPro) countEvent('get_pro_click');
     if (!isSignedIn) {
       const back = `${window.location.pathname}?checkout=1`;
       clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });
       return;
     }
-    if (plan === 'pro') {
+    if (onPro) {
       window.location.assign('/account');
       return;
     }
     go('checkout');
   };
 
-  const label = busy ? 'Opening Stripe…' : plan === 'pro' ? 'Manage your plan' : 'Get Pro';
+  const label = busy ? 'Opening Stripe…' : onPro ? 'Manage your plan' : 'Get Pro';
   return (
     <>
       <button
@@ -120,9 +140,9 @@ function ProButton() {
       >
         {label}
       </button>
-      {plan === 'pro' && <p className="mt-2 text-center text-sm font-medium text-[#3a1408]">You're on Pro.</p>}
+      {onPro && <p className="mt-2 text-center text-sm font-medium text-[#3a1408]">You're on Pro.</p>}
       {/* What happens next, so the sign-in box and Stripe aren't a surprise */}
-      {plan === 'free' && (
+      {!onPro && plan !== null && (
         <p className="mt-2 text-center text-xs text-slate-600">
           {isSignedIn ? 'Secure payment with Stripe. ' : 'Sign in or create an account, then pay securely with Stripe. '}
           Cancel any time.
@@ -137,21 +157,93 @@ function ProButton() {
   );
 }
 
+// The 24-hour pass button. Like ProButton, signed out it opens sign-in and
+// comes back with ?buy=pass, which goes straight on to Stripe. Links to the
+// pass from elsewhere on the site (PassLink) arrive the same way.
+function PassButton() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const clerk = useClerk();
+  const plan = usePlan();
+  const pass = usePass();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  const buy = React.useCallback(async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await goToBilling('pass');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    }
+  }, []);
+
+  const signInFirst = React.useCallback(() => {
+    const back = `${window.location.pathname}?buy=pass`;
+    clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });
+  }, [clerk]);
+
+  // Arrived with ?buy=pass: carry on to Stripe, signing in first if needed.
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!isLoaded || params.get('buy') !== 'pass') return;
+    if (isSignedIn && plan === null) return;
+    params.delete('buy');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    document.getElementById('pass')?.scrollIntoView({ block: 'center' });
+    if (!isSignedIn) signInFirst();
+    else if (plan === 'free' || pass) buy();
+  }, [isLoaded, isSignedIn, plan, pass, buy, signInFirst]);
+
+  const onPro = plan === 'pro' && !pass;
+  const label = busy ? 'Opening Stripe…' : pass ? 'Add 24 hours, $2' : 'Get a pass, $2';
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => (isSignedIn ? buy() : signInFirst())}
+        disabled={!isLoaded || (isSignedIn && plan === null) || busy || onPro}
+        className="plan-cta w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+      >
+        {label}
+      </button>
+      <p className="mt-2 text-center text-xs text-slate-600">
+        {onPro
+          ? "You're on Pro, which already covers this."
+          : pass
+            ? `Your pass has ${passTimeLeft(pass.until)} and ${pass.testsLeft} tests.`
+            : isSignedIn
+              ? 'One secure payment with Stripe.'
+              : 'Sign in or create an account, then pay once with Stripe.'}
+      </p>
+      {error && (
+        <p role="alert" className="mt-2 text-center text-sm text-[#b42318]">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 function PlanCard({ plan }: { plan: Plan }) {
   return (
-    <article className={`plan-card ${plan.popular ? 'is-popular' : ''}`}>
+    <article id={plan.per ? 'pass' : undefined} className={`plan-card ${plan.popular ? 'is-popular' : ''}`}>
       {plan.popular && <p className="popular-badge">Founding price</p>}
       <h2 className="text-xl font-bold text-[#3a1408]">{plan.name}</h2>
       <p className="mt-1 text-sm text-slate-600">{plan.tagline}</p>
 
       <p className="mt-5 flex items-baseline gap-1">
         <span className="text-5xl font-bold tracking-tight text-[#3a1408]">${plan.monthly}</span>
-        <span className="text-sm font-medium text-slate-600">{plan.monthly === 0 ? 'forever' : '/ month'}</span>
+        <span className="text-sm font-medium text-slate-600">{plan.per ?? (plan.monthly === 0 ? 'forever' : '/ month')}</span>
       </p>
       <p className="mt-1 h-5 text-sm text-slate-500">{plan.note}</p>
 
       {plan.name === 'Pro' ? (
         <ProButton />
+      ) : plan.per ? (
+        <PassButton />
       ) : plan.href ? (
         <a href={plan.href} className={`plan-cta ${plan.popular ? 'is-primary' : ''}`}>
           {plan.cta}
@@ -231,12 +323,12 @@ function Pricing() {
           Try the US and UK free. Pay only when you want the rest.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
-          Test your site from the US and UK for free. A free account adds 5 tests a month from 22 more countries, and
-          Pro unlocks all of them, a scrolling video and live browsing.
+          Test your site from the US and UK for free. A free account adds 5 tests a month from 22 more countries. Need
+          them all today? A 24-hour pass is $2, once. Testing often? Pro unlocks everything for $9 a month.
         </p>
       </div>
 
-      <div className="relative mx-auto mt-10 grid max-w-3xl items-start gap-5 md:grid-cols-2">
+      <div className="relative mx-auto mt-10 grid max-w-5xl items-start gap-5 md:grid-cols-3">
         {PLANS.map((plan) => (
           <PlanCard key={plan.name} plan={plan} />
         ))}

@@ -65,7 +65,10 @@ export async function authHeaders(): Promise<Record<string, string>> {
 // One /me request per page and signed-in user, shared by every component
 // that asks (the header badge and the pricing cards both do).
 // A free account also gets a few free tests a month from Pro countries.
-type Me = { plan: Plan; proTrialsLeft?: number };
+// A day pass ($2, 24 hours) comes back as plan "pass": it opens what Pro
+// does, so the page treats it as Pro (usePlan), and usePass says how long
+// it has left.
+type Me = { plan: Plan | 'pass'; proTrialsLeft?: number; passUntil?: number; passTestsLeft?: number };
 let planRequest: { userId: string; me: Promise<Me> } | undefined;
 
 async function fetchMe(): Promise<Me> {
@@ -147,11 +150,37 @@ export function useSignedIn(): boolean | null {
   return useMe().signedIn;
 }
 
-// The visitor's plan: null while loading, 'free' when signed out.
+// The visitor's plan: null while loading, 'free' when signed out. A day
+// pass counts as Pro while it runs.
 export function usePlan(): Plan | null {
   const { signedIn, me } = useMe();
   if (signedIn === false) return 'free';
-  return me ? me.plan : null;
+  if (!me) return null;
+  return me.plan === 'pass' ? 'pro' : me.plan;
+}
+
+// The running day pass, or null: when it ends (Unix seconds) and how many of
+// its tests are left.
+export function usePass(): { until: number; testsLeft: number } | null {
+  const { me } = useMe();
+  if (me?.plan !== 'pass' || !me.passUntil) return null;
+  return { until: me.passUntil, testsLeft: me.passTestsLeft ?? 0 };
+}
+
+// "5h left" or "40m left" for a pass ending at until (Unix seconds).
+export function passTimeLeft(until: number): string {
+  const minutes = Math.max(0, Math.round((until * 1000 - Date.now()) / 60000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h left` : `${minutes}m left`;
+}
+
+// Next to every Pro offer: the one-off option, for a visitor with one site to
+// check today. The pricing page takes it from there (sign-in, then Stripe).
+export function PassLink() {
+  return (
+    <a href="/pricing?buy=pass" className="pass-link">
+      or 24 hours for $2, no subscription
+    </a>
+  );
 }
 
 function StarIcon() {
@@ -165,6 +194,20 @@ function StarIcon() {
 // Shown next to the account menu for Pro members. Links to their plan page.
 function ProBadge() {
   const plan = usePlan();
+  const pass = usePass();
+  if (pass) {
+    return (
+      <a
+        href="/account"
+        title={`24-hour pass: ${pass.testsLeft} tests left`}
+        aria-label="24-hour pass: see how long it has left"
+        className="inline-flex items-center gap-1 rounded-full bg-[#d03011] px-2.5 py-1 text-xs font-bold tracking-wide text-white shadow-sm hover:bg-[#b0280e]"
+      >
+        <StarIcon />
+        PASS · {passTimeLeft(pass.until)}
+      </a>
+    );
+  }
   if (plan !== 'pro') return null;
   return (
     <a
@@ -196,7 +239,7 @@ function GetProLink() {
 
 // Sends the visitor to Stripe: Checkout to start Pro, or the billing portal
 // to manage it. The backend picks the portal for someone already on Pro.
-export async function goToBilling(kind: 'checkout' | 'portal'): Promise<void> {
+export async function goToBilling(kind: 'checkout' | 'portal' | 'pass'): Promise<void> {
   const response = await fetch(`${API_URL}/billing/${kind}`, { method: 'POST', headers: await authHeaders() });
   if (!response.ok) {
     throw new Error((await response.text()).trim() || "Couldn't reach billing. Try again in a moment.");

@@ -102,7 +102,9 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 			http.Error(w, "rate limiting is unavailable", http.StatusServiceUnavailable)
 			return testGrant{}, false
 		}
-		pro = a.isPro()
+		// A day pass opens the same countries and video as Pro, with its own
+		// smaller allowance (pass.go).
+		pro = a.isPro() || a.hasPass(time.Now())
 	}
 
 	// Checked before the bot check so a refused test doesn't use up the pass.
@@ -156,7 +158,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	expires := now.Add(counterLifetime)
 	if pro {
 		var counter dailyCounter
-		counter, err = proMonthlyCounter(a, now)
+		if a.isPro() {
+			counter, err = proMonthlyCounter(a, now)
+		} else {
+			counter = passCounter(a)
+		}
 		counters = []dailyCounter{counter}
 		expires = now.AddDate(0, 2, 0)
 	} else {

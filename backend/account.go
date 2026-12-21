@@ -37,6 +37,9 @@ type accountDetails struct {
 	TestsLimit int   `json:"testsLimit,omitempty"`
 	// HasBilling is whether there's a Stripe customer to open the portal for.
 	HasBilling bool `json:"hasBilling"`
+	// PassUntil is when a running day pass ends (Unix seconds); plan is then
+	// "pass".
+	PassUntil int64 `json:"passUntil,omitempty"`
 }
 
 func receiveAccount(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +123,12 @@ func buildAccountDetails(ctx context.Context, userID string, subscription *strip
 	}
 	details := accountDetails{Plan: "free", Status: a.SubscriptionStatus, HasBilling: a.StripeCustomerID != ""}
 	if !a.isPro() {
-		return details, nil
+		if !a.hasPass(time.Now()) {
+			return details, nil
+		}
+		details.Plan, details.PassUntil, details.TestsLimit = "pass", a.PassUntil, passTests
+		details.TestsUsed, err = readCounter(ctx, passCounter(a).key)
+		return details, err
 	}
 	details.Plan = "pro"
 

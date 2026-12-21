@@ -24,7 +24,7 @@ import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
 import { endLiveSession, LiveButton, LiveDialog } from './live';
 import { SiteHeader } from './site-header';
-import {
+import { PassLink,
   AccountButton,
   AccountProvider,
   authHeaders,
@@ -832,6 +832,7 @@ function CountryPicker({
               <a href="/pricing" className="picker-upsell-cta">
                 Get Pro, $9/month
               </a>
+              <PassLink />
             </div>
           )}
 
@@ -936,6 +937,7 @@ function ProToggle({
           <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
             Get Pro, $9/month
           </a>
+          <PassLink />
         </span>
       )}
     </span>
@@ -1843,6 +1845,7 @@ function App() {
               <a href="/pricing" className="picker-upsell-cta">
                 Get Pro, $9/month
               </a>
+              <PassLink />
             </div>
           )}
           {plan === 'free' && account.signedIn === false && needAccount.length === 0 && !isSubmitting && (
@@ -2167,6 +2170,7 @@ function AfterTrial({ countries, trialsLeft }: { countries: string[]; trialsLeft
         <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
           Get Pro, $9/month
         </a>
+        <PassLink />
       </div>
     </div>
   );
@@ -2293,6 +2297,7 @@ function ResultCard({
                 <a href="/pricing" className="picker-upsell-cta">
                   Get Pro, $9/month
                 </a>
+                <PassLink />
               </div>
             ) : notPublic?.publicSite ? (
               <div className="flex flex-wrap justify-center gap-2">
@@ -2394,6 +2399,7 @@ function NextCountries({
         >
           Get Pro, $9/month
         </a>
+        <PassLink />
       </div>
     </div>
   );
@@ -2412,6 +2418,7 @@ function DailyLimitOffer() {
         <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
           Get Pro, $9/month
         </a>
+        <PassLink />
         {signedIn === false && <SignUpFreeButton label="Sign up free" />}
       </div>
     </div>

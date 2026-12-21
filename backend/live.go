@@ -119,7 +119,7 @@ func receiveLiveStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, liveUnavailable, http.StatusServiceUnavailable)
 		return
 	}
-	if !a.isPro() {
+	if !a.isPro() && !a.hasPass(time.Now()) {
 		countEvent(ctx, statLiveProOnly)
 		http.Error(w, liveProOnlyMessage, http.StatusForbidden)
 		return
@@ -264,6 +264,9 @@ func allowLive(w http.ResponseWriter, r *http.Request, a account, sessionID, reg
 // liveMonthlyCounter counts a Pro user's live sessions per billing month,
 // like their tests (proMonthlyCounter).
 func liveMonthlyCounter(a account, now time.Time) (dailyCounter, error) {
+	if !a.isPro() && a.hasPass(now) {
+		return passLiveCounter(a), nil
+	}
 	limit, err := limitFromEnv("LIVE_SESSIONS_PRO_MONTHLY")
 	if err != nil {
 		return dailyCounter{}, err

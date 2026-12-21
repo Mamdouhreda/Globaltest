@@ -67,6 +67,7 @@ func main() {
 	mux.HandleFunc("POST /account/cancel", receiveCancel)
 	mux.HandleFunc("POST /account/resume", receiveResume)
 	mux.HandleFunc("POST /billing/checkout", receiveCheckout)
+	mux.HandleFunc("POST /billing/pass", receivePassCheckout)
 	mux.HandleFunc("POST /billing/portal", receivePortal)
 	mux.HandleFunc("POST /stripe/webhook", receiveStripeWebhook)
 	mux.HandleFunc("POST /event", receiveEvent)

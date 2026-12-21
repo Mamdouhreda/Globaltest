@@ -1,0 +1,189 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/stripe/stripe-go/v84"
+)
+
+// The day pass is a one-off $2 payment for someone with one site to check
+// once, for whom $9 a month is too much. For 24 hours it unlocks what Pro
+// does (every country, video, live browsing), with its own smaller caps. It
+// is a Stripe Checkout in payment mode, not a subscription: nothing renews.
+// The webhook records passStart and passUntil on the user's row.
+
+const (
+	passPriceCents   = 200
+	passLength       = 24 * time.Hour
+	passTests        = 50
+	passLiveSessions = 3
+	passKind         = "day_pass"
+)
+
+const (
+	passLimitMessage     = "You've used this pass's 50 tests. Get another $2 pass, or Pro for 1,000 a month."
+	passLiveLimitMessage = "You've used this pass's 3 live sessions. Get another $2 pass, or Pro for 12 a month."
+)
+
+// hasPass reports whether a day pass is running.
+func (a account) hasPass(now time.Time) bool {
+	return a.PassUntil > now.Unix()
+}
+
+// passCounter counts a pass's tests. Each pass has its own key, so a new one
+// starts with all its tests.
+func passCounter(a account) dailyCounter {
+	return dailyCounter{
+		key:     "user#" + a.UserID + "#pass#" + strconv.FormatInt(a.PassStart, 10),
+		limit:   passTests,
+		message: passLimitMessage,
+		expires: time.Unix(a.PassUntil, 0).Add(48 * time.Hour),
+	}
+}
+
+func passLiveCounter(a account) dailyCounter {
+	return dailyCounter{
+		key:     "live#user#" + a.UserID + "#pass#" + strconv.FormatInt(a.PassStart, 10),
+		limit:   passLiveSessions,
+		message: passLiveLimitMessage,
+		expires: time.Unix(a.PassUntil, 0).Add(48 * time.Hour),
+	}
+}
+
+// passWindow is when a pass bought now runs: from now, for passLength, plus
+// whatever is left of a pass still running, so buying early loses nothing.
+func passWindow(a account, now time.Time) (start, until int64) {
+	from := now
+	if a.hasPass(now) {
+		from = time.Unix(a.PassUntil, 0)
+	}
+	return now.Unix(), from.Add(passLength).Unix()
+}
+
+// receivePassCheckout starts a Stripe Checkout for one day pass.
+func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
+	userID := requireUser(w, r)
+	if userID == "" {
+		return
+	}
+	ctx := r.Context()
+	a, err := loadAccount(ctx, userID)
+	if err != nil {
+		log.Printf("pass checkout: %v", err)
+		http.Error(w, "couldn't start checkout", http.StatusServiceUnavailable)
+		return
+	}
+	if a.isPro() {
+		http.Error(w, "You're on Pro already, which covers everything a pass does.", http.StatusConflict)
+		return
+	}
+	sc, err := stripeClient()
+	if err != nil {
+		log.Printf("pass checkout: %v", err)
+		http.Error(w, "couldn't start checkout", http.StatusServiceUnavailable)
+		return
+	}
+	site := siteURL(r)
+	params := &stripe.CheckoutSessionCreateParams{
+		Mode: stripe.String(string(stripe.CheckoutSessionModePayment)),
+		LineItems: []*stripe.CheckoutSessionCreateLineItemParams{{
+			PriceData: &stripe.CheckoutSessionCreateLineItemPriceDataParams{
+				Currency:   stripe.String(string(stripe.CurrencyUSD)),
+				UnitAmount: stripe.Int64(passPriceCents),
+				ProductData: &stripe.CheckoutSessionCreateLineItemPriceDataProductDataParams{
+					Name:        stripe.String("TestGlobally 24-hour pass"),
+					Description: stripe.String("Every country, video and live browsing for 24 hours. Up to 50 tests. One payment, nothing renews."),
+				},
+			},
+			Quantity: stripe.Int64(1),
+		}},
+		// Cards (with Apple Pay and Google Pay) pay at once, so the pass can
+		// start as soon as Checkout completes.
+		PaymentMethodTypes: []*string{stripe.String("card")},
+		ClientReferenceID:  stripe.String(userID),
+		Metadata:           map[string]string{"kind": passKind, "userId": userID},
+		SuccessURL:         stripe.String(site + "/?pass=welcome"),
+		CancelURL:          stripe.String(site + "/pricing"),
+	}
+	if a.StripeCustomerID != "" {
+		params.Customer = stripe.String(a.StripeCustomerID)
+	}
+	session, err := sc.V1CheckoutSessions.Create(ctx, params)
+	if err != nil {
+		log.Printf("pass checkout: %v", err)
+		http.Error(w, "couldn't start checkout", http.StatusBadGateway)
+		return
+	}
+	countEvent(ctx, statPassCheckoutStarted)
+	writeJSON(w, map[string]string{"url": session.URL})
+}
+
+// passPaid handles a completed day-pass Checkout from the webhook.
+func passPaid(ctx context.Context, session stripe.CheckoutSession) error {
+	if session.PaymentStatus != stripe.CheckoutSessionPaymentStatusPaid {
+		log.Printf("stripe: pass session %s is %s, not starting it", session.ID, session.PaymentStatus)
+		return nil
+	}
+	userID := session.ClientReferenceID
+	if userID == "" {
+		userID = session.Metadata["userId"]
+	}
+	if userID == "" {
+		log.Printf("stripe: pass session %s has no user", session.ID)
+		return nil
+	}
+	granted, err := grantPass(ctx, userID, session.ID, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if granted {
+		log.Printf("stripe: user %s bought a day pass (%s)", userID, session.ID)
+		countEvent(ctx, statPassPaid)
+	}
+	return nil
+}
+
+// grantPass starts (or extends) the user's pass for one Checkout session.
+// Stripe can send the same webhook more than once, so a session already
+// counted is skipped: it reports false then.
+func grantPass(ctx context.Context, userID, sessionID string, now time.Time) (bool, error) {
+	table := os.Getenv("USERS_TABLE")
+	if table == "" {
+		return false, errors.New("USERS_TABLE is not set")
+	}
+	a, err := loadAccount(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	start, until := passWindow(a, now)
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		return false, err
+	}
+	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:           aws.String(table),
+		Key:                 map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: userID}},
+		UpdateExpression:    aws.String("SET passStart = :start, passUntil = :until, passSession = :session, updatedAt = :now"),
+		ConditionExpression: aws.String("attribute_not_exists(passSession) OR passSession <> :session"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":start":   &types.AttributeValueMemberN{Value: strconv.FormatInt(start, 10)},
+			":until":   &types.AttributeValueMemberN{Value: strconv.FormatInt(until, 10)},
+			":session": &types.AttributeValueMemberS{Value: sessionID},
+			":now":     &types.AttributeValueMemberS{Value: now.Format(time.RFC3339)},
+		},
+	})
+	var done *types.ConditionalCheckFailedException
+	if errors.As(err, &done) {
+		return false, nil
+	}
+	return err == nil, err
+}
