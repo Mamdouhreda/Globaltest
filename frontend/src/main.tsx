@@ -545,20 +545,13 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Free visitors see every country but can only pick the free ones; the
-  // rest carry a $1.99 badge and, when clicked, the day pass offer. "Select
-  // all" never picks them.
+  // Every country can be picked. For a free visitor the paid ones carry a
+  // $1.99 badge, and the start button asks for the day pass when any is in.
   const plan = usePlan();
-  const bulkLocked = (region: Region) => plan === 'free' && isProCountry(region.value);
-  const locked = bulkLocked;
-  const [upsell, setUpsell] = useState<string>();
-  const proCount = COUNTRIES.filter((region) => !region.soon && !FREE_COUNTRIES.has(region.value)).length;
+  const isPaid = (region: Region) => plan === 'free' && isProCountry(region.value);
 
-  const available = REGIONS.filter((region) => !region.soon && !bulkLocked(region));
-  // What the closed picker shows: every country that will run, including a
-  // free visitor's free test from another country (which "Select all" leaves
-  // out of `available`).
-  const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value) && !locked(region));
+  const available = REGIONS.filter((region) => !region.soon);
+  const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value));
   const allSelected = chosen.length === available.length;
 
   const needle = query.trim().toLowerCase();
@@ -570,7 +563,6 @@ function CountryPicker({
     setOpen(false);
     setQuery('');
     setPreview(undefined);
-    setUpsell(undefined);
     if (returnFocus) {
       triggerRef.current?.focus();
     }
@@ -667,9 +659,7 @@ function CountryPicker({
                 if (event.key === 'Enter') {
                   event.preventDefault();
                   const first = matching.find((region) => !region.soon);
-                  if (needle && first && locked(first)) {
-                    setUpsell(first.label);
-                  } else if (needle && first) {
+                  if (needle && first) {
                     onToggle(first.value);
                     setQuery('');
                   }
@@ -694,7 +684,7 @@ function CountryPicker({
               if (regions.length === 0) {
                 return null;
               }
-              const ready = regions.filter((region) => !region.soon && !bulkLocked(region)).map((region) => region.value);
+              const ready = regions.filter((region) => !region.soon).map((region) => region.value);
               const allReady = ready.every((value) => selected.includes(value));
               return (
                 <div key={area} role="group" aria-label={area} className="picker-area">
@@ -720,32 +710,33 @@ function CountryPicker({
                   <div className="picker-rows">
                     {regions.map((region) => {
                       const checked = selected.includes(region.value);
-                      const isLocked = !region.soon && locked(region);
+                      const isLocked = !region.soon && isPaid(region);
                       return (
                         <label
                           key={region.value}
                           onMouseEnter={() => setPreview(region.value)}
                           onMouseLeave={() => setPreview(undefined)}
                           onFocus={() => setPreview(region.value)}
-                          className={`picker-row ${checked ? 'is-checked' : ''} ${region.soon ? 'is-soon' : ''} ${isLocked ? 'is-locked' : ''}`}
+                          className={`picker-row ${checked ? 'is-checked' : ''} ${region.soon ? 'is-soon' : ''}`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             disabled={region.soon}
-                            onChange={() => (isLocked && !checked ? setUpsell(region.label) : onToggle(region.value))}
+                            onChange={() => onToggle(region.value)}
                             className="sr-only"
                           />
                           <span aria-hidden>{region.flag}</span>
                           <span className="min-w-0 flex-1 truncate">{region.label}</span>
                           {region.soon ? (
                             <span className="picker-soon">Soon</span>
-                          ) : isLocked && !checked ? (
-                            <span className="picker-pro">$1.99</span>
                           ) : (
-                            <span className="country-chip-mark" aria-hidden>
-                              <CheckIcon />
-                            </span>
+                            <>
+                              {isLocked && <span className="picker-pro">$1.99</span>}
+                              <span className="country-chip-mark" aria-hidden>
+                                <CheckIcon />
+                              </span>
+                            </>
                           )}
                         </label>
                       );
@@ -755,25 +746,6 @@ function CountryPicker({
               );
             })}
           </div>
-
-          {upsell && (
-            <div role="status" className="picker-upsell" data-region={REGIONS.find((region) => region.label === upsell)?.value}>
-              <p>
-                {plan === 'free' ? (
-                  <>
-                    Test from <strong>{upsell}</strong> and every other country for 24 hours. One payment, no
-                    subscription.
-                  </>
-                ) : (
-                  <>
-                    <strong>{upsell}</strong> is part of Pro, with {proCount - 1} more countries, a scrolling video and 1,000
-                    tests a month.
-                  </>
-                )}
-              </p>
-              <PassCta label="Unlock all countries, $1.99" />
-            </div>
-          )}
 
           <div className="picker-footer">
             <button
@@ -1278,6 +1250,11 @@ function takeCheckoutTest(): { url: string; regions: string[] } | null {
   }
 }
 
+// Back from Stripe without paying: "?pass=cancelled".
+function readCancelled(): boolean {
+  return new URLSearchParams(window.location.search).get('pass') === 'cancelled';
+}
+
 // Back from Stripe: "?pass=welcome" or "?pro=welcome" on the address.
 function readWelcome(): 'pass' | 'pro' | null {
   const params = new URLSearchParams(window.location.search);
@@ -1336,14 +1313,20 @@ function App() {
       setLinkedPro([]);
       return;
     }
-    const pro = LINKED_TEST.countries.filter((value) => !runnable([value]).length);
-    setLinkedPro(pro);
-    if (pro.length === 0) return;
-    setSelected((current) => {
-      const kept = runnable(current);
-      if (kept.length === current.length) return current;
-      return kept.length > 0 ? kept : STARTING_COUNTRIES;
-    });
+    // Back from Stripe without paying: put the test back as it was, and offer
+    // the free countries now or the pass again.
+    if (!readCancelled()) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('pass');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    const saved = takeCheckoutTest();
+    if (!saved || saved.regions.length === 0) return;
+    setUrl(saved.url);
+    const free = runnable(saved.regions);
+    setSelected(free.length > 0 ? saved.regions : [...new Set([...STARTING_COUNTRIES, ...saved.regions])]);
+    setLinkedPro(saved.regions.filter((region) => isProCountry(region)));
+    // Only once the plan is known, so a pass bought meanwhile isn't missed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan]);
   const labelOf = (value: string) => COUNTRIES.find((region) => region.value === value)?.label ?? value;
@@ -1364,6 +1347,7 @@ function App() {
   }, []);
 
   function toggleRegion(value: string) {
+    setLinkedPro([]);
     setSelected((current) =>
       current.includes(value) ? current.filter((region) => region !== value) : [...current, value],
     );
@@ -1682,7 +1666,7 @@ function App() {
     }
   }
 
-  const startLabel = isSubmitting ? (checking ? 'Checking…' : 'Testing…') : startLabelFor(selected.length, plan);
+  const startLabel = isSubmitting ? (checking ? 'Checking…' : 'Testing…') : startLabelFor(selected, plan);
 
   const shown = EXAMPLES[exampleIndex];
   // A free visitor runs the example from its free countries only, and the
@@ -1790,8 +1774,28 @@ function App() {
               <p>
                 <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? 'needs' : 'need'} the 24-hour pass:
                 every country for $1.99, paid once.
-                {freeNames.length > 0 && <> {joinNames(freeNames).replace(/^the/, 'The')} {freeNames.length === 1 ? 'is' : 'are'} free and ready to test.</>}
+                {freeNames.length > 0 && <> {joinNames(freeNames).replace(/^the/, 'The')} {freeNames.length === 1 ? 'is' : 'are'} free.</>}
               </p>
+              {freeNames.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = normalizeUrl(url);
+                    if (!target) {
+                      setUrlError('Enter a website address, like example.com');
+                      inputRef.current?.focus();
+                      return;
+                    }
+                    const free = runnable(selected);
+                    setSelected(free);
+                    setLinkedPro([]);
+                    void startTest(target, free, false);
+                  }}
+                  className="text-button rounded-full px-3 py-1 text-sm font-semibold"
+                >
+                  Run {joinNames(freeNames)} free
+                </button>
+              )}
               <PassCta label={`Unlock ${linkedProNames.length === 1 ? linkedProNames[0] : 'them'} now, $1.99`} />
             </div>
           )}
@@ -2077,9 +2081,12 @@ function Sparkle({ className }: { className: string }) {
 
 // What the start button says. Free visitors see "free" at the moment they
 // act; Pro members don't need telling.
-function startLabelFor(count: number, plan: ReturnType<typeof usePlan>): string {
+function startLabelFor(selected: string[], plan: ReturnType<typeof usePlan>): string {
+  const count = selected.length;
   if (count === 0) return 'Test';
-  return `Test ${count} ${count === 1 ? 'country' : 'countries'}${plan === 'pro' ? '' : ' free'}`;
+  const label = `Test ${count} ${count === 1 ? 'country' : 'countries'}`;
+  if (plan === 'pro') return label;
+  return selected.some(isProCountry) ? `${label} · $1.99` : `${label} free`;
 }
 
 function ResultCard({

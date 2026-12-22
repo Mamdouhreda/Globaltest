@@ -112,7 +112,9 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		ClientReferenceID:  stripe.String(userID),
 		Metadata:           map[string]string{"kind": passKind, "userId": userID},
 		SuccessURL:         stripe.String(site + "/?pass=welcome"),
-		CancelURL:          stripe.String(site + "/pricing"),
+		// Back to the test they were setting up, which offers the free
+		// countries or the pass again.
+		CancelURL: stripe.String(site + "/?pass=cancelled"),
 	}
 	if a.StripeCustomerID != "" {
 		params.Customer = stripe.String(a.StripeCustomerID)
