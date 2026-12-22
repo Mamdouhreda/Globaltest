@@ -324,6 +324,20 @@ output "mexico" {
   }
 }
 
+output "chile" {
+  description = "Chile region infrastructure outputs."
+  value = {
+    cluster_name        = module.chile.cluster_name
+    cluster_arn         = module.chile.cluster_arn
+    vpc_id              = module.chile.vpc_id
+    public_subnet_ids   = module.chile.public_subnet_ids
+    security_group_id   = module.chile.security_group_id
+    ecr_repository_url  = module.chile.ecr_repository_url
+    task_execution_role = module.chile.task_execution_role_arn
+    task_role           = module.chile.task_role_arn
+  }
+}
+
 output "backend" {
   description = "Backend control-plane (Lambda) infrastructure outputs."
   value = {

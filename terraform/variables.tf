@@ -109,6 +109,7 @@ variable "regions" {
     thailand    = string
     newzealand  = string
     mexico      = string
+    chile       = string
   })
   default = {
     uk          = "eu-west-2"
@@ -135,6 +136,7 @@ variable "regions" {
     thailand    = "ap-southeast-7"
     newzealand  = "ap-southeast-6"
     mexico      = "mx-central-1"
+    chile       = "sa-west-1"
   }
 }
 
@@ -165,6 +167,7 @@ variable "vpc_cidrs" {
     thailand    = string
     newzealand  = string
     mexico      = string
+    chile       = string
   })
   default = {
     uk          = "10.10.0.0/16"
@@ -191,6 +194,7 @@ variable "vpc_cidrs" {
     thailand    = "10.230.0.0/16"
     newzealand  = "10.240.0.0/16"
     mexico      = "10.250.0.0/16"
+    chile       = "10.180.0.0/16"
   }
 }
 

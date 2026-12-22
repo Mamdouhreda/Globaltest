@@ -11,7 +11,7 @@ func TestCountryLocales(t *testing.T) {
 	regions := []string{"uk", "us", "germany", "australia", "ireland", "india", "brazil",
 		"canada", "france", "sweden", "japan", "southkorea", "singapore",
 		"switzerland", "italy", "spain", "southafrica", "hongkong", "taiwan",
-		"indonesia", "malaysia", "thailand", "newzealand", "mexico"}
+		"indonesia", "malaysia", "thailand", "newzealand", "mexico", "chile"}
 	if len(countryLocales) != len(regions) {
 		t.Errorf("%d locales for %d regions", len(countryLocales), len(regions))
 	}

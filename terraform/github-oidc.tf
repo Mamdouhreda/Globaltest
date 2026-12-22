@@ -121,6 +121,7 @@ data "aws_iam_policy_document" "github_deploy" {
       module.thailand.ecr_repository_arn,
       module.newzealand.ecr_repository_arn,
       module.mexico.ecr_repository_arn,
+      module.chile.ecr_repository_arn,
     ]
   }
 
@@ -163,6 +164,7 @@ data "aws_iam_policy_document" "github_deploy" {
       module.thailand.task_execution_role_arn,
       module.newzealand.task_execution_role_arn,
       module.mexico.task_execution_role_arn,
+      module.chile.task_execution_role_arn,
       module.brazil.task_role_arn,
       module.canada.task_role_arn,
       module.france.task_role_arn,
@@ -181,6 +183,7 @@ data "aws_iam_policy_document" "github_deploy" {
       module.thailand.task_role_arn,
       module.newzealand.task_role_arn,
       module.mexico.task_role_arn,
+      module.chile.task_role_arn,
     ]
   }
 

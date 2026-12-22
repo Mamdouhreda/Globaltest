@@ -422,6 +422,23 @@ const COUNTRIES = [
       ["Speed from Mexico", "See the real load time from Querétaro and whether your CDN serves Mexico or only the US."],
     ],
   },
+  {
+    slug: 'chile',
+    value: 'chile',
+    name: 'Chile',
+    short: 'Chile',
+    title: 'Chile',
+    city: "Santiago",
+    pro: true,
+    intro:
+      "See exactly what a visitor in Chile gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in Santiago and shows you a screenshot and the load time from Chile.",
+    checks: [
+      ["Prices in Chilean pesos", "Check that visitors in Chile see prices in CLP with IVA, not US dollars or another country's pesos."],
+      ["Spanish for Chile", "Confirm visitors in Chile reach your Chilean or Latin American pages, not the Spain or Mexico version."],
+      ["Delivery and availability", "Make sure delivery to Chile is offered and products are not shown as unavailable."],
+      ["Speed from Chile", "See the real load time from Santiago and whether your CDN serves South America or only the US."],
+    ],
+  },
 ];
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -468,7 +485,7 @@ function footer() {
         <div class="site-footer-grid">
           <div class="site-footer-brand">
             <strong>TestGlobally</strong>
-            <p>See your website the way visitors in 24 countries see it.</p>
+            <p>See your website the way visitors in 25 countries see it.</p>
           </div>
           <nav aria-label="Product">
             <h2>Product</h2>
@@ -486,7 +503,7 @@ function footer() {
               <li><a href="/test-website-from/united-states">United States</a></li>
               <li><a href="/test-website-from/united-kingdom">United Kingdom</a></li>
               <li><a href="/test-website-from/germany">Germany</a></li>
-              <li><a href="/countries">All 24 countries</a></li>
+              <li><a href="/countries">All 25 countries</a></li>
             </ul>
           </nav>
           <nav aria-label="Company">
@@ -512,7 +529,7 @@ const BROWSER_LOCALES = {
   brazil: 'pt-BR', canada: 'en-CA', france: 'fr-FR', sweden: 'sv-SE', japan: 'ja-JP', southkorea: 'ko-KR',
   singapore: 'en-SG', switzerland: 'de-CH', italy: 'it-IT', spain: 'es-ES', southafrica: 'en-ZA',
   hongkong: 'zh-HK', taiwan: 'zh-TW', indonesia: 'id-ID', malaysia: 'ms-MY', thailand: 'th-TH',
-  newzealand: 'en-NZ', mexico: 'es-MX',
+  newzealand: 'en-NZ', mexico: 'es-MX', chile: 'es-CL',
 };
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
 
@@ -525,7 +542,7 @@ const TIME_ZONES = {
   france: 'Europe/Paris', sweden: 'Europe/Stockholm', japan: 'Asia/Tokyo', southkorea: 'Asia/Seoul',
   singapore: 'Asia/Singapore', switzerland: 'Europe/Zurich', italy: 'Europe/Rome', spain: 'Europe/Madrid',
   southafrica: 'Africa/Johannesburg', hongkong: 'Asia/Hong_Kong', taiwan: 'Asia/Taipei', indonesia: 'Asia/Jakarta',
-  malaysia: 'Asia/Kuala_Lumpur', thailand: 'Asia/Bangkok', newzealand: 'Pacific/Auckland', mexico: 'America/Mexico_City',
+  malaysia: 'Asia/Kuala_Lumpur', thailand: 'Asia/Bangkok', newzealand: 'Pacific/Auckland', mexico: 'America/Mexico_City', chile: 'America/Santiago',
 };
 const AWS_REGIONS = {
   us: 'us-east-1', uk: 'eu-west-2', germany: 'eu-central-1', australia: 'ap-southeast-2', ireland: 'eu-west-1',
@@ -533,7 +550,7 @@ const AWS_REGIONS = {
   japan: 'ap-northeast-1', southkorea: 'ap-northeast-2', singapore: 'ap-southeast-1', switzerland: 'eu-central-2',
   italy: 'eu-south-1', spain: 'eu-south-2', southafrica: 'af-south-1', hongkong: 'ap-east-1', taiwan: 'ap-east-2',
   indonesia: 'ap-southeast-3', malaysia: 'ap-southeast-5', thailand: 'ap-southeast-7', newzealand: 'ap-southeast-6',
-  mexico: 'mx-central-1',
+  mexico: 'mx-central-1', chile: 'sa-west-1',
 };
 // Countries people usually compare each one with: its neighbours and its
 // biggest markets. Each links into the app with all of them picked.
@@ -547,7 +564,7 @@ const COMPARE_WITH = {
   hongkong: ['taiwan', 'singapore', 'japan'], taiwan: ['hongkong', 'japan', 'southkorea'],
   indonesia: ['singapore', 'malaysia', 'thailand'], malaysia: ['singapore', 'indonesia', 'thailand'],
   thailand: ['malaysia', 'singapore', 'indonesia'], newzealand: ['australia', 'singapore', 'us'],
-  mexico: ['us', 'spain', 'brazil'],
+  mexico: ['us', 'spain', 'brazil'], chile: ['brazil', 'mexico', 'spain'],
 };
 function utcOffset(timeZone) {
   const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
@@ -584,7 +601,7 @@ function countryPage(c) {
     ],
     [
       `Can I click around my site from ${c.short}?`,
-      `Yes, with Pro. The live browser opens your site in ${c.city} and you click, scroll and type in it for 5 minutes, as a visitor in ${c.name} would. Pro includes 12 live sessions a month.`,
+      `Yes, with the $1.99 day pass. The live browser opens your site in ${c.city} and you click, scroll and type in it for 5 minutes, as a visitor in ${c.name} would. The pass includes 3 live sessions; Pro includes 12 a month.`,
     ],
     [
       `Is this a VPN?`,
@@ -714,7 +731,7 @@ function hubPage() {
   const path = '/countries';
   const title = 'Test Your Website From Different Countries — TestGlobally';
   const description =
-    'Check how your website looks and loads in the US, UK, Germany, India, Japan, France, Canada and more, using real Chrome browsers in 24 countries.';
+    'Check how your website looks and loads in the US, UK, Germany, India, Japan, France, Canada and more, using real Chrome browsers in 25 countries.';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -739,7 +756,7 @@ function hubPage() {
   };
   const items = COUNTRIES.map(
     (c) =>
-      `          <li><a href="/test-website-from/${c.slug}"><strong>${cap(c.name)}</strong></a>: a real browser in ${c.city}. ${c.pro ? 'Pro.' : 'Free.'}</li>`,
+      `          <li><a href="/test-website-from/${c.slug}"><strong>${cap(c.name)}</strong></a>: a real browser in ${c.city}. ${c.pro ? '$1.99 day pass.' : 'Free.'}</li>`,
   ).join('\n');
   return `${head({ title, description, path, jsonLd })}
   <body>

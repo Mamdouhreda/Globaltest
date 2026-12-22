@@ -46,6 +46,7 @@ var regionNames = map[string]string{
 	"southafrica": "South Africa", "hongkong": "Hong Kong",
 	"taiwan": "Taiwan", "indonesia": "Indonesia", "malaysia": "Malaysia",
 	"thailand": "Thailand", "newzealand": "New Zealand", "mexico": "Mexico",
+	"chile": "Chile",
 }
 
 const (

@@ -110,3 +110,10 @@ provider "aws" {
   alias  = "mexico"
   region = var.regions.mexico
 }
+provider "aws" {
+  alias  = "chile"
+  region = var.regions.chile
+
+  # Provider 5.x predates Santiago (sa-west-1) and rejects its name.
+  skip_region_validation = true
+}

@@ -35,7 +35,7 @@ const browserTesterContainerName = "browser-tester"
 var testingRegions = []string{"uk", "us", "germany", "australia", "ireland", "india", "brazil",
 	"canada", "france", "sweden", "japan", "southkorea", "singapore",
 	"switzerland", "italy", "spain", "southafrica", "hongkong", "taiwan",
-	"indonesia", "malaysia", "thailand", "newzealand", "mexico"}
+	"indonesia", "malaysia", "thailand", "newzealand", "mexico", "chile"}
 
 // loadRegionConfigs reads per-region Fargate settings from environment
 // variables, one per supported testing region:

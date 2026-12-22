@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AU, BH, BR, CA, CH, DE, ES, FR, GB, HK, ID, IE, IN, IT, JP, KR, MX, MY, NZ, SE, SG, TH, TW, US, ZA } from 'country-flag-icons/react/3x2';
+import { AU, BH, BR, CA, CH, CL, DE, ES, FR, GB, HK, ID, IE, IN, IT, JP, KR, MX, MY, NZ, SE, SG, TH, TW, US, ZA } from 'country-flag-icons/react/3x2';
 import facebookBrazil from './assets/example-facebook-brazil.png';
 import facebookGermany from './assets/example-facebook-germany.png';
 import facebookIndia from './assets/example-facebook-india.png';
@@ -110,7 +110,7 @@ const COUNTRIES: Region[] = [
   { value: 'japan', label: 'Japan', flag: <JP className="flag" />, area: 'Asia Pacific', city: 'Tokyo', pin: { x: 88.8, y: 32.59 } },
   { value: 'southkorea', label: 'South Korea', flag: <KR className="flag" />, area: 'Asia Pacific', city: 'Seoul', pin: { x: 85.27, y: 31.2 } },
   { value: 'singapore', label: 'Singapore', flag: <SG className="flag" />, area: 'Asia Pacific', city: 'Singapore', pin: { x: 78.84, y: 57.83 } },
-  // Hong Kong, Jakarta, Milan, Kuala Lumpur, Querétaro, Auckland,
+  // Hong Kong, Jakarta, Milan, Kuala Lumpur, Querétaro, Santiago, Auckland,
   // Cape Town, Aragón, Zurich, Taipei and Bangkok.
   // Bahrain's AWS region was unreachable on 2026-11-30, so it isn't deployed.
   { value: 'bahrain', label: 'Bahrain', flag: <BH className="flag" />, area: 'Middle East and Africa', pin: { x: 64.04, y: 39.65 }, soon: true },
@@ -118,6 +118,7 @@ const COUNTRIES: Region[] = [
   { value: 'indonesia', label: 'Indonesia', flag: <ID className="flag" />, area: 'Asia Pacific', city: 'Jakarta', pin: { x: 79.68, y: 63.39 } },
   { value: 'italy', label: 'Italy', flag: <IT className="flag" />, area: 'Europe', city: 'Milan', pin: { x: 52.55, y: 25.4 } },
   { value: 'malaysia', label: 'Malaysia', flag: <MY className="flag" />, area: 'Asia Pacific', city: 'Kuala Lumpur', pin: { x: 78.25, y: 56.51 } },
+  { value: 'chile', label: 'Chile', flag: <CL className="flag" />, area: 'Americas', city: 'Santiago', pin: { x: 30.38, y: 83.4 } },
   { value: 'mexico', label: 'Mexico', flag: <MX className="flag" />, area: 'Americas', city: 'Querétaro', pin: { x: 22.11, y: 43.68 } },
   { value: 'newzealand', label: 'New Zealand', flag: <NZ className="flag" />, area: 'Asia Pacific', city: 'Auckland', pin: { x: 98.54, y: 85.93 } },
   { value: 'southafrica', label: 'South Africa', flag: <ZA className="flag" />, area: 'Middle East and Africa', city: 'Cape Town', pin: { x: 55.12, y: 83.76 } },

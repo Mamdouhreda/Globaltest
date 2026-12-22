@@ -377,6 +377,21 @@ module "mexico" {
   results_bucket_arn       = aws_s3_bucket.results.arn
   tags                     = var.tags
 }
+module "chile" {
+  source = "./modules/ecs-region"
+  providers = {
+    aws = aws.chile
+  }
+
+  region_name              = "chile"
+  aws_region               = var.regions.chile
+  vpc_cidr                 = var.vpc_cidrs.chile
+  project_name             = var.project_name
+  environment              = var.environment
+  browser_tester_image_tag = local.browser_tester_image_tag
+  results_bucket_arn       = aws_s3_bucket.results.arn
+  tags                     = var.tags
+}
 
 # ---------------------------------------------------------------------------
 # Backend (control plane). Runs as a Lambda function packaged as a container
@@ -519,6 +534,7 @@ data "aws_iam_policy_document" "backend_task_permissions" {
       "arn:aws:ecs:${var.regions.thailand}:*:task-definition/${var.project_name}-thailand-browser-tester:*",
       "arn:aws:ecs:${var.regions.newzealand}:*:task-definition/${var.project_name}-newzealand-browser-tester:*",
       "arn:aws:ecs:${var.regions.mexico}:*:task-definition/${var.project_name}-mexico-browser-tester:*",
+      "arn:aws:ecs:${var.regions.chile}:*:task-definition/${var.project_name}-chile-browser-tester:*",
     ]
   }
 
@@ -599,6 +615,7 @@ data "aws_iam_policy_document" "backend_task_permissions" {
       module.thailand.task_execution_role_arn,
       module.newzealand.task_execution_role_arn,
       module.mexico.task_execution_role_arn,
+      module.chile.task_execution_role_arn,
       module.brazil.task_role_arn,
       module.canada.task_role_arn,
       module.france.task_role_arn,
@@ -617,6 +634,7 @@ data "aws_iam_policy_document" "backend_task_permissions" {
       module.thailand.task_role_arn,
       module.newzealand.task_role_arn,
       module.mexico.task_role_arn,
+      module.chile.task_role_arn,
     ]
   }
 }
@@ -672,6 +690,7 @@ resource "aws_lambda_function" "backend" {
       FARGATE_THAILAND    = "${var.regions.thailand};${join(",", module.thailand.public_subnet_ids)};${module.thailand.security_group_id}"
       FARGATE_NEWZEALAND  = "${var.regions.newzealand};${join(",", module.newzealand.public_subnet_ids)};${module.newzealand.security_group_id}"
       FARGATE_MEXICO      = "${var.regions.mexico};${join(",", module.mexico.public_subnet_ids)};${module.mexico.security_group_id}"
+      FARGATE_CHILE       = "${var.regions.chile};${join(",", module.chile.public_subnet_ids)};${module.chile.security_group_id}"
       FARGATE_NAME_PREFIX = var.project_name
 
       RESULTS_BUCKET        = aws_s3_bucket.results.id

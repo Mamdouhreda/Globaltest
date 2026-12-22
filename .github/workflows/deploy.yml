@@ -143,6 +143,7 @@ jobs:
           - { name: thailand, aws: ap-southeast-7 }
           - { name: newzealand, aws: ap-southeast-6 }
           - { name: mexico, aws: mx-central-1 }
+          - { name: chile, aws: sa-west-1 }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

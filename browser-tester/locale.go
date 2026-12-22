@@ -50,6 +50,7 @@ var countryLocales = map[string]countryLocale{
 	"thailand":    {"th-TH", "th-TH,th,en", "Asia/Bangkok"},
 	"newzealand":  {"en-NZ", "en-NZ,en", "Pacific/Auckland"},
 	"mexico":      {"es-MX", "es-MX,es,en", "America/Mexico_City"},
+	"chile":       {"es-CL", "es-CL,es,en", "America/Santiago"},
 }
 
 // emulateCountry sets the page's language and time zone to the country's.
