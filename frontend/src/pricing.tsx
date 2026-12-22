@@ -35,7 +35,6 @@ const PLANS: Plan[] = [
     href: '/',
     features: [
       '2 countries: the US and UK',
-      '5 tests a month from any other country, with a free account',
       '12 tests a day (1 test = 1 country)',
       'Screenshot and load time',
       'Results kept for 1 day',
@@ -181,7 +180,7 @@ function PassButton() {
 
   const signInFirst = React.useCallback(() => {
     const back = `${window.location.pathname}?buy=pass`;
-    clerk.openSignIn({ forceRedirectUrl: back, signUpForceRedirectUrl: back });
+    clerk.openSignUp({ forceRedirectUrl: back, signInForceRedirectUrl: back });
   }, [clerk]);
 
   // Arrived with ?buy=pass: carry on to Stripe, signing in first if needed.
@@ -216,7 +215,7 @@ function PassButton() {
             ? `Your pass has ${passTimeLeft(pass.until)} and ${pass.testsLeft} tests.`
             : isSignedIn
               ? 'One secure payment with Stripe.'
-              : 'Sign in or create an account, then pay once with Stripe.'}
+              : 'Create an account in a few seconds, then pay once with Stripe.'}
       </p>
       {error && (
         <p role="alert" className="mt-2 text-center text-sm text-[#b42318]">
@@ -323,8 +322,8 @@ function Pricing() {
           Try the US and UK free. Pay only when you want the rest.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
-          Test your site from the US and UK for free. A free account adds 5 tests a month from 22 more countries. Need
-          them all today? A 24-hour pass is $1.99, once. Testing often? Pro unlocks everything for $9 a month.
+          Test your site from the US and UK for free. Every other country takes a 24-hour pass: $1.99, paid once, no
+          subscription. Testing often? Pro unlocks everything for $9 a month.
         </p>
       </div>
 

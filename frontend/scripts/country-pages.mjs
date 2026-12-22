@@ -565,13 +565,13 @@ function countryPage(c) {
   const path = `/test-website-from/${c.slug}`;
   const appLink = `/?countries=${c.value}`;
   const plan = c.pro
-    ? `Try it free: a free account gives you 5 tests a month from ${c.short} or any other country, with no card. Need more today? A <a href="/pricing?buy=pass">24-hour pass</a> is $1.99, paid once: every country, up to 50 tests, with a scrolling video of the whole page. To test from ${c.short} whenever you like, get <a href="/pricing">Pro</a> for $9 a month.`
+    ? `Testing from ${c.short} takes a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid once, no subscription. It opens every country for a day, up to 50 tests, with a scrolling video of the whole page. The US and the UK are free, so you can try the tool first.`
     : `Testing from ${c.short} is free: no sign-up and no card, up to 12 tests a day.`;
   const faqs = [
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `You can try it free. A free account gives you 5 tests a month from ${c.short} or any other country, with no card. If the page fails to load, the test doesn't count. For more today, a 24-hour pass is $1.99, paid once with no subscription. For 1,000 tests a month from ${c.short} and every other country, Pro is $9 a month. The US and the UK are always free, up to 12 tests a day.`
+        ? `Testing from ${c.short} takes a 24-hour pass: $1.99, paid once with no subscription, for every country and up to 50 tests. You can try the tool free first from the US and the UK, up to 12 tests a day with no sign-up.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -615,7 +615,7 @@ function countryPage(c) {
     ['Window', 'Desktop, 1280 × 720 pixels'],
     ['Language it asks for', `${browserLanguage(c.value)} (${BROWSER_LOCALES[c.value]})`],
     ['Time zone', `${TIME_ZONES[c.value].replace(/_/g, ' ')} (${utcOffset(TIME_ZONES[c.value])} in January)`],
-    ['Price', c.pro ? '5 free tests a month with a free account; $1.99 for 24 hours; 1,000 a month with Pro' : 'Free, up to 12 tests a day, no sign-up'],
+    ['Price', c.pro ? '$1.99 for 24 hours, every country, paid once' : 'Free, up to 12 tests a day, no sign-up'],
   ];
   const others = COUNTRIES.filter((o) => o.slug !== c.slug)
     .map((o) => `<a href="/test-website-from/${o.slug}">${cap(o.title)}</a>`)
@@ -760,10 +760,9 @@ function hubPage() {
 ${items}
         </ul>
         <p>
-          The US and the UK are free, up to 12 tests a day with no sign-up. A free account adds 5 tests a
-          month from any of the other 22 countries.
-          <a href="/pricing">Pro</a> adds every country, including each new one we add, a scrolling video of the
-          page and 1,000 tests a month for $9.
+          The US and the UK are free, up to 12 tests a day with no sign-up. Every other country takes a
+          <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid once, for all 22 of them, a scrolling video of
+          the page and up to 50 tests.
         </p>
 
         <h2>Why test from more than one country</h2>

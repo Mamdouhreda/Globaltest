@@ -25,12 +25,8 @@ import (
 const (
 	// A test started from a country.
 	statTestStarted = "test_started"
-	// A test used a free Pro-country try.
-	statProTrialUsed = "pro_trial_used"
-	// Refused a Pro country to a signed-out visitor: it needs a free account.
-	statAccountNeeded = "account_needed"
-	// Refused a Pro country: the free tries were used up.
-	statProLimitHit = "pro_limit_hit"
+	// Refused a country that needs the day pass or Pro.
+	statPassNeeded = "pass_needed"
 	// Refused: today's free tests (the visitor's own, or everyone's) were used up.
 	statDailyLimitHit = "daily_limit_hit"
 	// Refused a scroll video, which is Pro only.

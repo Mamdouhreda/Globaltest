@@ -191,10 +191,6 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 		return
 	}
 
-	if grant.trialKey != "" {
-		rememberTrialTest(r.Context(), testID, grant.trialKey)
-		countEvent(r.Context(), statProTrialUsed)
-	}
 	countEvent(r.Context(), statTestStarted)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -292,12 +288,6 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 	// The page stops asking once it has the outcome, so this counts each
 	// test about once.
 	countEvent(ctx, resultStat(res))
-
-	// A failed test doesn't use up a free Pro-country try, and nor does one
-	// the site's firewall blocked, since it didn't show the visitor their site.
-	if res.Status == "error" || res.Blocked {
-		refundTrialTest(ctx, id)
-	}
 
 	presign := s3.NewPresignClient(client)
 	if res.Status == "ok" {

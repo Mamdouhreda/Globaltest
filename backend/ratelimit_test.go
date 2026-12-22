@@ -55,38 +55,13 @@ func TestDailyCounters(t *testing.T) {
 	}
 }
 
-func TestProTrialCounter(t *testing.T) {
-	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
-
-	counter := proTrialCounter("user_abc", now)
-	if counter.key != "trial#user#user_abc#2026-12" || counter.limit != 5 {
-		t.Errorf("got %s limit %d, want trial#user#user_abc#2026-12 limit 5", counter.key, counter.limit)
-	}
-	if counter.status != http.StatusForbidden {
-		t.Errorf("status %d", counter.status)
-	}
-	// Kept through the whole month: until 1 February for December.
-	if want := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC); !counter.expires.Equal(want) {
-		t.Errorf("expires %v, want %v", counter.expires, want)
-	}
-	for _, part := range []string{"They come back on 1 January", "this month's", "free test", "get Pro"} {
-		if !strings.Contains(counter.message, part) {
-			t.Errorf("message %q should contain %q", counter.message, part)
-		}
-	}
-}
-
-func TestAccountNeededMessage(t *testing.T) {
-	message := accountNeededMessage("southafrica")
-	// The page offers the sign-up on "free account", and must not take it
-	// for the used-up message, which offers only Pro.
-	for _, part := range []string{"South Africa", "free account", "5 free tests a month", "Pro"} {
+func TestPassNeededMessage(t *testing.T) {
+	message := passNeededMessage("southafrica")
+	// The page offers the pass on "24-hour pass".
+	for _, part := range []string{"South Africa", "24-hour pass", "$1.99"} {
 		if !strings.Contains(message, part) {
 			t.Errorf("message %q should contain %q", message, part)
 		}
-	}
-	if strings.Contains(message, "this month's") {
-		t.Errorf("message %q reads as the used-up message", message)
 	}
 }
 

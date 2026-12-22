@@ -1,8 +1,8 @@
 import React from 'react';
 import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth, useClerk } from '@clerk/react';
 
-// The US and UK work signed out; other countries need a free account (5 tests
-// a month) or Pro. Clerk shows
+// The US and UK work signed out; other countries need the $1.99 day pass or
+// Pro. Clerk shows
 // the sign-in box (Google, email and the rest are switched on in the Clerk
 // dashboard), and the backend checks the session token on each request.
 
@@ -37,15 +37,79 @@ document.addEventListener(
   { capture: true },
 );
 
-// Code outside React (runTest in main.tsx) reads the signed-in user's token
-// through this, set by TokenBridge below.
+// Code outside React (runTest in main.tsx, startPass below) reads the
+// signed-in user's token and Clerk through these, set by TokenBridge below.
 let tokenGetter: (() => Promise<string | null>) | undefined;
+let clerkShared: ReturnType<typeof useClerk> | undefined;
+let signedInNow = false;
 
 function TokenBridge() {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const clerk = useClerk();
   tokenGetter = getToken;
+  clerkShared = clerk;
+  signedInNow = Boolean(isSignedIn);
+
+  // Back from signing up on the way to a pass (startPass): carry straight on
+  // to Stripe. The pricing page runs its own button for this.
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!isLoaded || !isSignedIn || params.get('buy') !== 'pass' || isPricingPage()) return;
+    params.delete('buy');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+    void payForPass();
+  }, [isLoaded, isSignedIn]);
   return null;
 }
+
+const isPricingPage = () => window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/pricing';
+
+async function payForPass(): Promise<void> {
+  document.documentElement.classList.add('is-paying');
+  try {
+    await goToBilling('pass');
+  } catch {
+    // The pricing page shows why (already on Pro, Stripe down) and a retry.
+    document.documentElement.classList.remove('is-paying');
+    window.location.assign('/pricing?buy=pass');
+  }
+}
+
+// startPass buys the $1.99 day pass from wherever the visitor is: straight to
+// Stripe when signed in, otherwise a quick sign-up first, which comes back
+// here with ?buy=pass and carries on (TokenBridge). No stop at the pricing
+// page on the way.
+export function startPass(): void {
+  if (signedInNow) {
+    void payForPass();
+    return;
+  }
+  if (!clerkShared) {
+    window.location.assign('/pricing?buy=pass');
+    return;
+  }
+  const params = new URLSearchParams(window.location.search);
+  params.set('buy', 'pass');
+  const back = `${window.location.pathname}?${params.toString()}`;
+  clerkShared.openSignUp({ forceRedirectUrl: back, signInForceRedirectUrl: back });
+}
+
+// Every link to the pass ("/pricing?buy=pass") buys it in place. main.tsx
+// listens for the same click to remember the test being set up, which runs
+// once the pass is on.
+document.addEventListener(
+  'click',
+  (event) => {
+    const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!link || isPricingPage() || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const target = new URL(link.href, window.location.href);
+    if (target.pathname.replace(/\.html$/, '') !== '/pricing' || target.searchParams.get('buy') !== 'pass') return;
+    event.preventDefault();
+    startPass();
+  },
+  { capture: true },
+);
 
 export function AccountProvider({ children }: { children: React.ReactNode }) {
   return (
@@ -64,19 +128,18 @@ export async function authHeaders(): Promise<Record<string, string>> {
 
 // One /me request per page and signed-in user, shared by every component
 // that asks (the header badge and the pricing cards both do).
-// A free account also gets a few free tests a month from Pro countries.
 // A day pass ($1.99, 24 hours) comes back as plan "pass": it opens what Pro
 // does, so the page treats it as Pro (usePlan), and usePass says how long
 // it has left.
-type Me = { plan: Plan | 'pass'; proTrialsLeft?: number; passUntil?: number; passTestsLeft?: number };
+type Me = { plan: Plan | 'pass'; passUntil?: number; passTestsLeft?: number };
 let planRequest: { userId: string; me: Promise<Me> } | undefined;
 
 async function fetchMe(): Promise<Me> {
   try {
     const response = await fetch(`${API_URL}/me`, { headers: await authHeaders() });
-    return response.ok ? ((await response.json()) as Me) : { plan: 'free', proTrialsLeft: 0 };
+    return response.ok ? ((await response.json()) as Me) : { plan: 'free' };
   } catch {
-    return { plan: 'free', proTrialsLeft: 0 };
+    return { plan: 'free' };
   }
 }
 
@@ -125,44 +188,6 @@ function useMe(): { signedIn: boolean | null; me: Me | null } {
   return { signedIn: isLoaded ? Boolean(isSignedIn) : null, me };
 }
 
-// Free tests from Pro countries this month: for a signed-in free user, what
-// /me says is left; undefined when signed out (the page keeps that count
-// itself), null while loading.
-export function useAccountTrials(): { signedIn: boolean | null; left: number | null | undefined } {
-  const { signedIn, me } = useMe();
-  if (signedIn === null) return { signedIn, left: null };
-  if (!signedIn) return { signedIn, left: undefined };
-  return { signedIn, left: me ? (me.proTrialsLeft ?? 0) : null };
-}
-
-// Opens Clerk's sign-up box from code, for a test that needs an account.
-export function useOpenSignUp(): () => void {
-  const clerk = useClerk();
-  return () => clerk.openSignUp();
-}
-
-// An inline link that opens Clerk's sign-up box, for use inside a sentence.
-export function SignUpLink({ children }: { children: React.ReactNode }) {
-  return (
-    <SignUpButton mode="modal">
-      <button type="button" className="signup-link">
-        {children}
-      </button>
-    </SignUpButton>
-  );
-}
-
-// Opens Clerk's sign-up box, for the free account's monthly Pro-country tests.
-export function SignUpFreeButton({ label = 'Get 5 free tests a month' }: { label?: string }) {
-  return (
-    <SignUpButton mode="modal">
-      <button type="button" className="picker-upsell-cta picker-signup-cta">
-        {label}
-      </button>
-    </SignUpButton>
-  );
-}
-
 // Whether the visitor is signed in: null while that's loading.
 export function useSignedIn(): boolean | null {
   return useMe().signedIn;
@@ -191,12 +216,12 @@ export function passTimeLeft(until: number): string {
   return minutes >= 60 ? `${Math.floor(minutes / 60)}h left` : `${minutes}m left`;
 }
 
-// Next to every Pro offer: the one-off option, for a visitor with one site to
-// check today. The pricing page takes it from there (sign-in, then Stripe).
-export function PassLink() {
+// The offer wherever a free visitor meets a country or extra they can't use:
+// the $1.99 day pass, bought in place (startPass, through the link).
+export function PassCta({ label = 'Every country for 24 hours, $1.99', className = 'picker-upsell-cta' }: { label?: string; className?: string }) {
   return (
-    <a href="/pricing?buy=pass" className="pass-link">
-      or 24 hours for $1.99, no subscription
+    <a href="/pricing?buy=pass" className={className}>
+      {label}
     </a>
   );
 }
@@ -240,17 +265,18 @@ function ProBadge() {
   );
 }
 
-// "Get Pro $9" at the right end of the top bar, for anyone not on Pro yet.
-// Wide screens only, and not on the pricing page it links to.
+// "All countries $1.99" at the right end of the top bar, for anyone without
+// a pass or Pro: it buys the day pass in place. Wide screens only, and not on
+// the pricing page.
 function GetProLink() {
   // Shown while the plan loads too, so the bar doesn't change once it does;
-  // only a Pro member sees it go.
+  // only someone with a pass or Pro sees it go.
   const plan = usePlan();
-  if (plan === 'pro' || window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/pricing') return null;
+  if (plan === 'pro' || isPricingPage()) return null;
   return (
-    <a href="/pricing" className="site-nav-cta hidden items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold lg:inline-flex">
-      Get Pro
-      <span className="rounded-full bg-white px-1.5 text-xs font-extrabold text-[#c2300f]">$9</span>
+    <a href="/pricing?buy=pass" className="site-nav-cta hidden items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold lg:inline-flex">
+      All countries
+      <span className="rounded-full bg-white px-1.5 text-xs font-extrabold text-[#c2300f]">$1.99</span>
     </a>
   );
 }
@@ -288,10 +314,9 @@ export function AccountButton() {
   const signUp = (
     <button
       type="button"
-      title="Free account: 5 tests a month from any country"
       className="site-signup whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-semibold min-[380px]:px-3.5"
     >
-      Sign up free
+      Sign up
     </button>
   );
   if (!isLoaded) {
@@ -305,8 +330,7 @@ export function AccountButton() {
   }
   return (
     <>
-      {/* Sign up is the one to see: a free account gets 5 tests a month from
-          any country. Phones show only it; Clerk's sign-up box links to sign in. */}
+      {/* Phones show only sign up; Clerk's sign-up box links to sign in. */}
       <Show when="signed-out">
         <SignInButton mode="modal">{signIn}</SignInButton>
         <SignUpButton mode="modal">{signUp}</SignUpButton>

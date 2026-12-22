@@ -3172,3 +3172,9 @@
 .pass-link:hover {
   color: #8e210b;
 }
+
+/* On the way to Stripe for a pass (account.tsx startPass). */
+html.is-paying,
+html.is-paying * {
+  cursor: progress !important;
+}

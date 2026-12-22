@@ -54,29 +54,14 @@ const (
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
-// accountNeededMessage refuses a signed-out visitor a test from another
-// country: those need a free account, which gets proTrialsSignedIn a month.
-// accountTrialsUsedMessage refuses a free account once the month's are used.
-// The page keys on their wording: "free account" means signed out (offer the
-// sign-up), and "this month's" with "free test" means the free tests are gone
-// (offer Pro).
-func accountNeededMessage(region string) string {
+// passNeededMessage refuses a test from a country that isn't free to someone
+// without a pass or Pro. The page keys on "24-hour pass" to offer the pass.
+func passNeededMessage(region string) string {
 	name := regionNames[region]
 	if name == "" {
 		name = "other countries"
 	}
-	return fmt.Sprintf("Testing from %s needs a free account: %d free tests a month from any country, no card. Or get Pro for every country.",
-		name, proTrialsSignedIn)
-}
-
-func accountTrialsUsedMessage(now time.Time) string {
-	return fmt.Sprintf("You've used this month's %d free tests from other countries. They come back on %s, or get Pro for every country.",
-		proTrialsSignedIn, trialsResetDate(now))
-}
-
-// trialsResetDate is when the month's free tests come back: "1 January".
-func trialsResetDate(now time.Time) string {
-	return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC).Format("2 January")
+	return fmt.Sprintf("Testing from %s needs a 24-hour pass: every country for $1.99, paid once. The US and UK are free.", name)
 }
 
 var (
@@ -288,13 +273,7 @@ func receiveMe(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"plan": "pass", "passUntil": a.PassUntil, "passTestsLeft": max(0, passTests-used)})
 		return
 	}
-	left, err := proTrialsLeft(r.Context(), userID, time.Now().UTC())
-	if err != nil {
-		// The page can still work out the rest; the test itself is what counts.
-		log.Printf("me: trials: %v", err)
-		left = 0
-	}
-	writeJSON(w, map[string]any{"plan": "free", "proTrialsLeft": left})
+	writeJSON(w, map[string]any{"plan": "free"})
 }
 
 // receiveCheckout starts a Stripe Checkout for Pro and returns its URL. Someone
