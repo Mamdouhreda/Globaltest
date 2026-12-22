@@ -31,7 +31,7 @@ const (
 
 const (
 	passLimitMessage     = "You've used this pass's 50 tests. Get another $1.99 pass, or Pro for 1,000 a month."
-	passLiveLimitMessage = "You've used this pass's 3 live sessions. Get another $1.99 pass, or Pro for 12 a month."
+	passLiveLimitMessage = "You've used this pass's 3 live sessions. Get another $1.99 pass for 3 more, or Pro on the pricing page for 12 live sessions a month."
 )
 
 // hasPass reports whether a day pass is running.

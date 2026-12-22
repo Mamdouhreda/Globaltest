@@ -816,7 +816,7 @@ function ProToggle({
     <span ref={wrapRef} className="video-toggle-wrap">
       <label
         data-tour={tour}
-        title={isPro ? title : `${label} is part of Pro`}
+        title={isPro ? title : `${label} comes with the $1.99 day pass`}
         className={`country-chip box-chip cursor-pointer ${isPro && checked ? 'is-checked' : ''}`}
       >
         <input
@@ -843,9 +843,9 @@ function ProToggle({
         )}
       </label>
       {offerOpen && !isPro && (
-        <span role="dialog" aria-label={`${label} is part of Pro`} className="video-offer picker-upsell">
+        <span role="dialog" aria-label={`${label} comes with the day pass`} className="video-offer picker-upsell">
           <span className="video-offer-text">{offer}</span>
-          <PassCta label="Get it for 24 hours, $1.99" />
+          <PassCta label="Get the day pass, $1.99" />
         </span>
       )}
     </span>
@@ -864,7 +864,7 @@ function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange
       label="Video"
       hint="+10 s"
       title="Also record a video of the whole page scrolling. About 10 s longer."
-      offer="A video of the whole page scrolling, from every country, is part of Pro. Your screenshots are free."
+      offer="A video of the whole page scrolling, from any country. It comes with the 24-hour pass, along with every country and the live browser. Your US and UK screenshots stay free."
     />
   );
 }
@@ -888,7 +888,7 @@ function LiveToggle({ goLive, onChange }: { goLive: boolean; onChange: (goLive: 
       label="Live"
       hint="5 min"
       title="Also open your site live in the first country you picked: click, scroll and type in a real browser there for 5 minutes. It starts with the test."
-      offer="Click, scroll and type on your site in a real browser in the country, live for 5 minutes. Part of Pro, with 12 live sessions a month."
+      offer="Click, scroll and type on your site in a real browser in the country, live for 5 minutes. The 24-hour pass includes 3 live sessions, plus every country and scroll videos."
     />
   );
 }
@@ -1813,7 +1813,7 @@ function App() {
           )}
           {plan === 'free' && linkedPro.length === 0 && !isSubmitting && (
             <p className="plan-line">
-              The US and UK are free. Every other country:{' '}
+              The US and UK are free. Every other country, scroll videos and the live browser:{' '}
               <a href="/pricing?buy=pass">
                 <strong>$1.99 for 24 hours</strong>
               </a>
@@ -2201,7 +2201,7 @@ function ResultCard({
               </p>
             )}
             {/* A country or extra that needs the pass: offer it instead of a retry that would fail again. */}
-            {result.error.includes('part of Pro') || isPassNeededMessage(result.error) ? (
+            {result.error.includes('part of Pro') || result.error.includes('day pass') || isPassNeededMessage(result.error) ? (
               <div className="flex flex-wrap justify-center gap-2">
                 <PassCta label="Unlock it now, $1.99" />
               </div>
@@ -2272,7 +2272,7 @@ function NextCountries({ site, countries, onTry }: { site: string; countries: st
     <div role="note" className="after-trial">
       <p>
         Visitors in <strong>{names}</strong> may see {site} in another language, with other prices or a different
-        cookie banner. See it from every country for 24 hours: $1.99, paid once, no subscription.
+        cookie banner. See it from every country for 24 hours, with scroll videos and the live browser: $1.99, paid once, no subscription.
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onTry} className="picker-upsell-cta">
@@ -2288,7 +2288,7 @@ function DailyLimitOffer() {
     <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
       <p className="text-sm font-semibold text-slate-900">You've used today's free tests</p>
       <p className="text-xs text-slate-600">
-        They come back tomorrow. Keep testing now: every country for 24 hours, $1.99, paid once.
+        They come back tomorrow. Keep testing now: every country, scroll videos and the live browser for 24 hours, $1.99, paid once.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <PassCta label="Keep testing, $1.99" />

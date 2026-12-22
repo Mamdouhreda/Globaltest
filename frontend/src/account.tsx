@@ -218,7 +218,7 @@ export function passTimeLeft(until: number): string {
 
 // The offer wherever a free visitor meets a country or extra they can't use:
 // the $1.99 day pass, bought in place (startPass, through the link).
-export function PassCta({ label = 'Every country for 24 hours, $1.99', className = 'picker-upsell-cta' }: { label?: string; className?: string }) {
+export function PassCta({ label = 'Every country, video and live, 24 hours: $1.99', className = 'picker-upsell-cta' }: { label?: string; className?: string }) {
   return (
     <a href="/pricing?buy=pass" className={className}>
       {label}

@@ -49,7 +49,7 @@ var regionNames = map[string]string{
 }
 
 const (
-	proOnlyVideoMessage  = "Video is part of Pro. See testglobally.com/pricing."
+	proOnlyVideoMessage  = "Video comes with the $1.99 day pass, with every country and the live browser. See testglobally.com/pricing."
 	proLimitMessage      = "You've used this month's Pro tests. They reset when your plan renews."
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )

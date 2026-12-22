@@ -229,7 +229,7 @@ export function LiveDialog({
         setPhase({
           kind: 'error',
           message: response.status >= 500 ? "Couldn't start the live browser. Try again in a moment." : text,
-          upsell: text.includes('part of Pro'),
+          upsell: text.includes('part of Pro') || text.includes('day pass'),
         });
         return;
       }

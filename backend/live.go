@@ -51,7 +51,7 @@ const (
 )
 
 const (
-	liveProOnlyMessage     = "Live browsing is part of Pro. See testglobally.com/pricing."
+	liveProOnlyMessage     = "Live browsing comes with the $1.99 day pass, with every country and scroll videos. See testglobally.com/pricing."
 	liveLimitMessage       = "You've used this month's live sessions. They reset when your plan renews."
 	liveBusyMessage        = "You already have a live session open. Close it before starting another."
 	liveStartFailed        = "Couldn't start the live browser. Try again in a moment."
