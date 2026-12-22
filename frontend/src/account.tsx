@@ -93,6 +93,37 @@ export function startPass(): void {
   params.set('buy', 'pass');
   const back = `${window.location.pathname}?${params.toString()}`;
   clerkShared.openSignUp({ forceRedirectUrl: back, signInForceRedirectUrl: back });
+  showPassSteps();
+}
+
+// Clerk's sign-up box can't say why it's there, so while it's open on the way
+// to a pass a note above it does: what this step is, and what comes next.
+function showPassSteps(): void {
+  if (document.getElementById('pass-steps')) return;
+  const note = document.createElement('div');
+  note.id = 'pass-steps';
+  note.setAttribute('role', 'status');
+  note.innerHTML =
+    '<strong>Step 1 of 2:</strong> create your free account. <strong>Next:</strong> pay $1.99 with Stripe, and your test runs straight away.';
+  document.body.append(note);
+  // Gone when the box closes, whether they finished or not.
+  let seen = false;
+  const watch = new MutationObserver(() => {
+    const open = Boolean(document.querySelector('.cl-modalBackdrop'));
+    if (open) seen = true;
+    if (seen && !open) {
+      note.remove();
+      watch.disconnect();
+    }
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+  // If the box never shows, don't leave the note behind.
+  window.setTimeout(() => {
+    if (!seen) {
+      note.remove();
+      watch.disconnect();
+    }
+  }, 5000);
 }
 
 // Every link to the pass ("/pricing?buy=pass") buys it in place. main.tsx

@@ -3178,3 +3178,24 @@ html.is-paying,
 html.is-paying * {
   cursor: progress !important;
 }
+
+/* Above Clerk's sign-up box on the way to a day pass (account.tsx) */
+#pass-steps {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 2147483647;
+  width: min(92vw, 460px);
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.18);
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+#pass-steps strong {
+  color: #b42a0e;
+}

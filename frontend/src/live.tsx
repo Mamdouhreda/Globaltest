@@ -5,7 +5,7 @@
 // scrolling. POST /live/stop ends it early, which stops the browser and lets
 // the visitor start another.
 import React, { useEffect, useRef, useState } from 'react';
-import { API_URL, authHeaders, countEvent, usePlan } from './account';
+import { API_URL, PassCta, authHeaders, countEvent, usePlan } from './account';
 
 type LiveRegion = { value: string; label: string; flag: React.ReactNode };
 
@@ -52,7 +52,7 @@ export function endLiveSession() {
 }
 
 // "Browse live" under a result: opens the live browser for Pro, and for
-// everyone else says what it is and offers Pro.
+// everyone else says what it is and offers the day pass.
 export function LiveButton({ region, site, screenshot }: { region: LiveRegion; site: string; screenshot?: string }) {
   const plan = usePlan();
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ export function LiveButton({ region, site, screenshot }: { region: LiveRegion; s
         >
           <span className="live-dot" aria-hidden />
           <span className="live-note-label">Browse it live from {region.label}</span>
-          {plan !== 'pro' && <span className="live-pro-pill">Pro</span>}
+          {plan !== 'pro' && <span className="live-pro-pill">$1.99</span>}
         </button>
       </p>
       {open && (
@@ -406,11 +406,10 @@ export function LiveDialog({
                   <p className="font-semibold text-slate-900">Browse your site live, as a visitor in {region.label}</p>
                   <p className="text-sm text-slate-600">
                     Click, scroll and type on a real browser in the country, up to 5 minutes at a time. Check checkout,
-                    prices and cookie banners the way local visitors see them. Pro includes 12 live sessions a month.
+                    prices and cookie banners the way local visitors see them. The 24-hour pass includes 3 live sessions,
+                    with every country and scroll videos.
                   </p>
-                  <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
-                    Get Pro, $9/month
-                  </a>
+                  <PassCta label="Get the day pass, $1.99" />
                 </>
               )}
               {phase.kind === 'ended' && (
@@ -425,9 +424,7 @@ export function LiveDialog({
                 <>
                   <p className="font-semibold text-rose-800">{phase.message}</p>
                   {phase.upsell ? (
-                    <a href="/pricing" onClick={() => countEvent('pricing_click')} className="picker-upsell-cta">
-                      Get Pro, $9/month
-                    </a>
+                    <PassCta label="Get the day pass, $1.99" />
                   ) : (
                     !phase.message.includes("this month's") &&
                     !phase.message.includes("can't be opened") && (
