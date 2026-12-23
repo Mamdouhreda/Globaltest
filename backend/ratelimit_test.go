@@ -55,10 +55,27 @@ func TestDailyCounters(t *testing.T) {
 	}
 }
 
-func TestPassNeededMessage(t *testing.T) {
-	message := passNeededMessage("southafrica")
-	// The page offers the pass on "24-hour pass".
-	for _, part := range []string{"South Africa", "24-hour pass", "$1.99"} {
+func TestFreeTryCounter(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	for ip, key := range map[string]string{
+		"203.0.113.7":          "freetry#203.0.113.7/32",
+		"2001:db8:1:2:3:4:5:6": "freetry#2001:db8:1:2::/64",
+	} {
+		counter := freeTryCounter(netip.MustParseAddr(ip), now)
+		if counter.key != key || counter.limit != 1 || counter.status != http.StatusForbidden {
+			t.Errorf("%s: got %s limit %d status %d", ip, counter.key, counter.limit, counter.status)
+		}
+		if want := now.Add(30 * 24 * time.Hour); !counter.expires.Equal(want) {
+			t.Errorf("%s: expires %v, want %v", ip, counter.expires, want)
+		}
+	}
+}
+
+func TestFreeTryUsedMessage(t *testing.T) {
+	message := freeTryUsedMessage("southafrica")
+	// The page offers the pass on "24-hour pass", and must not take it for a
+	// daily limit, which it keys on "today's free tests".
+	for _, part := range []string{"South Africa", "24-hour pass", "$1.99", "free test"} {
 		if !strings.Contains(message, part) {
 			t.Errorf("message %q should contain %q", message, part)
 		}

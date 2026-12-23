@@ -49,9 +49,43 @@ type dailyCounter struct {
 }
 
 // testGrant is what an allowed test took: refund gives it all back, for a
-// test that then fails to start.
+// test that then fails to start, and freeTryKey names the free-try counter it
+// used, if any, so a test whose site fails can give the free try back.
 type testGrant struct {
-	refund func()
+	refund     func()
+	freeTryKey string
+}
+
+// freeTryLifetime is how long one address's free test from a paid country
+// lasts before it comes back.
+const freeTryLifetime = 30 * 24 * time.Hour
+
+// freeTryUsedMessage refuses a paid country once the address's free test is
+// used. The page keys on "24-hour pass" to offer the pass.
+func freeTryUsedMessage(region string) string {
+	name := regionNames[region]
+	if name == "" {
+		name = "other countries"
+	}
+	return fmt.Sprintf("You've used your free test from another country. Testing from %s needs a 24-hour pass: every country for $1.99, paid once. The US and UK stay free.", name)
+}
+
+// freeTryCounter is the one free test from a paid country each address gets,
+// so a search visitor sees the country they came for before paying. It comes
+// first, so a used-up try is refused before it touches the daily counters,
+// and it's taken atomically, so several paid countries at once never start
+// more than one.
+func freeTryCounter(ip netip.Addr, now time.Time) dailyCounter {
+	address := netip.PrefixFrom(ip, 32)
+	if ip.Is6() {
+		address = netip.PrefixFrom(ip, 64)
+	}
+	return dailyCounter{
+		key:     "freetry#" + address.Masked().String(),
+		limit:   1,
+		status:  http.StatusForbidden,
+		expires: now.Add(freeTryLifetime),
+	}
 }
 
 // allowTest decides whether a Fargate test may start, and writes the error
@@ -61,8 +95,9 @@ type testGrant struct {
 //
 // A signed-in Pro user may test from any region, with video, up to their
 // monthly allowance. Everyone else gets the free regions without video, under
-// the daily per-address limits. Every other country needs the $1.99 day pass
-// (pass.go) or Pro: there are no free tries from them.
+// the daily per-address limits, plus one free test from any other country per
+// address (freeTryCounter). After that, other countries need the $1.99 day
+// pass (pass.go) or Pro.
 func allowTest(w http.ResponseWriter, r *http.Request, token, region string, video bool) (grant testGrant, ok bool) {
 	ctx := r.Context()
 
@@ -100,12 +135,9 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 	}
 
 	// Checked before the bot check so a refused test doesn't use up the pass.
+	freeTry := false
 	if !pro {
-		if !freeRegions[region] {
-			countEvent(ctx, statPassNeeded)
-			http.Error(w, passNeededMessage(region), http.StatusForbidden)
-			return testGrant{}, false
-		}
+		freeTry = !freeRegions[region]
 		if video {
 			countEvent(ctx, statVideoProOnly)
 			http.Error(w, proOnlyVideoMessage, http.StatusForbidden)
@@ -157,6 +189,11 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		expires = now.AddDate(0, 2, 0)
 	} else {
 		counters, err = loadDailyCounters(ip, now)
+		if freeTry {
+			try := freeTryCounter(ip, now)
+			try.message = freeTryUsedMessage(region)
+			counters = append([]dailyCounter{try}, counters...)
+		}
 	}
 	if err != nil {
 		log.Printf("rate limit: %v", err)
@@ -198,7 +235,10 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 			if !pro && status == http.StatusTooManyRequests {
 				w.Header().Set("Retry-After", strconv.Itoa(secondsUntilTomorrow(now)))
 			}
-			if !pro {
+			switch {
+			case freeTry && counter.key == counters[0].key:
+				countEvent(ctx, statPassNeeded)
+			case !pro:
 				countEvent(ctx, statDailyLimitHit)
 			}
 			http.Error(w, counter.message, status)
@@ -206,7 +246,69 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		}
 		taken = append(taken, counter)
 	}
-	return testGrant{refund: func() { refundCounters(client, table, taken) }}, true
+	grant = testGrant{refund: func() { refundCounters(client, table, taken) }}
+	if freeTry {
+		grant.freeTryKey = counters[0].key
+	}
+	return grant, true
+}
+
+// A test that used the free try is remembered under its id for a couple of
+// days, so that if the site fails to load, the try is given back: a free try
+// should end with something to see.
+const freeTryTestLifetime = 48 * time.Hour
+
+func rememberFreeTryTest(ctx context.Context, testID, key string) {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	client, err := dynamoClient(ctx)
+	if table == "" || err != nil {
+		return
+	}
+	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:        aws.String(table),
+		Key:              map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
+		UpdateExpression: aws.String("SET trialKey = :key, expiresAt = :expires"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":key":     &types.AttributeValueMemberS{Value: key},
+			":expires": &types.AttributeValueMemberN{Value: strconv.FormatInt(time.Now().Add(freeTryTestLifetime).Unix(), 10)},
+		},
+	})
+	if err != nil {
+		log.Printf("free try: remembering %s: %v", testID, err)
+	}
+}
+
+// refundFreeTryTest gives back the free try a failed test used, once: the
+// result is polled many times, and only the first poll's update matches.
+func refundFreeTryTest(ctx context.Context, testID string) {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	client, err := dynamoClient(ctx)
+	if table == "" || err != nil {
+		return
+	}
+	out, err := client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:           aws.String(table),
+		Key:                 map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
+		UpdateExpression:    aws.String("SET refunded = :yes"),
+		ConditionExpression: aws.String("attribute_exists(trialKey) AND attribute_not_exists(refunded)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":yes": &types.AttributeValueMemberBOOL{Value: true},
+		},
+		ReturnValues: types.ReturnValueAllNew,
+	})
+	if err != nil {
+		var notFreeTry *types.ConditionalCheckFailedException
+		if !errors.As(err, &notFreeTry) {
+			log.Printf("free try: refunding %s: %v", testID, err)
+		}
+		return
+	}
+	key, ok := out.Attributes["trialKey"].(*types.AttributeValueMemberS)
+	if !ok {
+		return
+	}
+	refundCounters(client, table, []dailyCounter{{key: key.Value}})
+	log.Printf("free try: gave back %s after test %s failed", key.Value, testID)
 }
 
 // clientIP parses the address API Gateway saw the connection come from. On

@@ -55,16 +55,6 @@ const (
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
 
-// passNeededMessage refuses a test from a country that isn't free to someone
-// without a pass or Pro. The page keys on "24-hour pass" to offer the pass.
-func passNeededMessage(region string) string {
-	name := regionNames[region]
-	if name == "" {
-		name = "other countries"
-	}
-	return fmt.Sprintf("Testing from %s needs a 24-hour pass: every country for $1.99, paid once. The US and UK are free.", name)
-}
-
 var (
 	dynamoOnce   sync.Once
 	dynamoShared *dynamodb.Client

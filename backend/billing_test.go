@@ -11,9 +11,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// A signed-out visitor tests from the free regions without an account; Pro
-// regions need a free account (its trial counter, TestProTrialCounter, is
-// what limits those). Video stays Pro only.
+// A signed-out visitor tests from the free regions without an account, and
+// from other regions too, where the one free try per address
+// (freeTryCounter, which this local run without the table skips) is what
+// limits them. Video stays Pro only.
 func TestFreeVisitorsGetFreeRegionsWithoutVideo(t *testing.T) {
 	t.Setenv("TURNSTILE_SECRET_KEY", "")
 	t.Setenv("RATE_LIMIT_TABLE", "")
@@ -26,8 +27,8 @@ func TestFreeVisitorsGetFreeRegionsWithoutVideo(t *testing.T) {
 	}{
 		{"us", false, http.StatusOK},
 		{"uk", false, http.StatusOK},
-		{"india", false, http.StatusForbidden},
-		{"japan", false, http.StatusForbidden},
+		{"india", false, http.StatusOK},
+		{"japan", false, http.StatusOK},
 		{"us", true, http.StatusForbidden},
 		{"japan", true, http.StatusForbidden},
 	}

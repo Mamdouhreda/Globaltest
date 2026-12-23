@@ -1,15 +1,58 @@
 import React from 'react';
 import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth, useClerk } from '@clerk/react';
 
-// The US and UK work signed out; other countries need the $1.99 day pass or
-// Pro. Clerk shows
-// the sign-in box (Google, email and the rest are switched on in the Clerk
+// The US and UK work signed out, and so does one free test from another
+// country; after that, other countries need the $1.99 day pass or Pro. Clerk
+// shows the sign-in box (Google, email and the rest are switched on in the Clerk
 // dashboard), and the backend checks the session token on each request.
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8080';
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 export type Plan = 'free' | 'pro';
+
+// The one free test from another country each visitor gets (freeTryCounter in
+// backend/ratelimit.go, which is what enforces it, for 30 days per address).
+// The page remembers on the device that it's been used, so it can lock the
+// other countries; a free try the backend gave back after a failed test never
+// gets marked.
+const FREE_TRY_KEY = 'freeTryUsedAt';
+const FREE_TRY_LIFETIME = 30 * 24 * 60 * 60 * 1000;
+const freeTryListeners = new Set<() => void>();
+
+function readFreeTryUsed(): boolean {
+  try {
+    const at = Number(localStorage.getItem(FREE_TRY_KEY));
+    return at > 0 && Date.now() - at < FREE_TRY_LIFETIME;
+  } catch {
+    return false;
+  }
+}
+
+let freeTryUsed = readFreeTryUsed();
+
+export function markFreeTryUsed(): void {
+  if (freeTryUsed) return;
+  freeTryUsed = true;
+  try {
+    localStorage.setItem(FREE_TRY_KEY, String(Date.now()));
+  } catch {
+    // Private browsing can refuse storage; the backend still counts it.
+  }
+  freeTryListeners.forEach((listener) => listener());
+}
+
+// Whether this visitor still has their free test from another country.
+export function useFreeTry(): boolean {
+  const used = React.useSyncExternalStore(
+    (listener) => {
+      freeTryListeners.add(listener);
+      return () => freeTryListeners.delete(listener);
+    },
+    () => freeTryUsed,
+  );
+  return !used;
+}
 
 // Adds one to today's count of a step on the way to Pro (backend/stats.go):
 // a bare total, nothing about who. sendBeacon goes out even as the page

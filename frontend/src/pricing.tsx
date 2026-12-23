@@ -35,6 +35,7 @@ const PLANS: Plan[] = [
     href: '/',
     features: [
       '2 countries: the US and UK',
+      '1 free test from any other country',
       '12 tests a day (1 test = 1 country)',
       'Screenshot and load time',
       'Results kept for 1 day',
@@ -322,8 +323,8 @@ function Pricing() {
           Try the US and UK free. Pay only when you want the rest.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
-          Test your site from the US and UK for free. Every other country takes a 24-hour pass: $1.99, paid once, no
-          subscription. Testing often? Pro unlocks everything for $9 a month.
+          Test your site from the US and UK for free, plus one test from any other country. After that, the rest take a
+          24-hour pass: $1.99, paid once, no subscription. Testing often? Pro unlocks everything for $9 a month.
         </p>
       </div>
 

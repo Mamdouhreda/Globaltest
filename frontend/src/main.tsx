@@ -28,7 +28,9 @@ import { refreshPlan, PassCta,
   AccountButton,
   AccountProvider,
   authHeaders,
+  markFreeTryUsed,
   startPass,
+  useFreeTry,
   usePlan,
   useSignedIn,
 } from './account';
@@ -153,6 +155,10 @@ const EXAMPLE_COUNTRIES = [COUNTRIES[1], COUNTRIES[6], COUNTRIES[2], COUNTRIES[5
 const FREE_COUNTRIES = new Set(['us', 'uk']);
 
 const isProCountry = (value: string) => value !== '' && !FREE_COUNTRIES.has(value);
+// A free visitor's one free test from another country covers a selection with
+// exactly one paid country in it; two or more need the day pass.
+const freeTryCovers = (regions: string[], freeTry: boolean) =>
+  freeTry && regions.filter(isProCountry).length === 1;
 // The backend's refusal once the day's free US and UK tests are used, by this
 // visitor or, rarely, by everyone: "You've used today's free tests…" or "All
 // of today's free tests have been used…". Retrying can't help until tomorrow,
@@ -546,10 +552,18 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Every country can be picked. For a free visitor the paid ones carry a
-  // $1.99 badge, and the start button asks for the day pass when any is in.
+  // Every country can be picked. For a free visitor with their free try, the
+  // paid ones say "1 free" until one is picked; then the rest carry a lock,
+  // and picking one goes to the day pass (App's toggleRegion).
   const plan = usePlan();
-  const isPaid = (region: Region) => plan === 'free' && isProCountry(region.value);
+  const freeTry = useFreeTry();
+  const paidChosen = selected.filter(isProCountry);
+  const badgeFor = (region: Region): 'free' | 'locked' | 'price' | null => {
+    if (plan !== 'free' || region.soon || !isProCountry(region.value)) return null;
+    const checked = selected.includes(region.value);
+    if (freeTry && (paidChosen.length === 0 || (paidChosen.length === 1 && checked))) return 'free';
+    return checked ? 'price' : 'locked';
+  };
 
   const available = REGIONS.filter((region) => !region.soon);
   const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value));
@@ -711,7 +725,7 @@ function CountryPicker({
                   <div className="picker-rows">
                     {regions.map((region) => {
                       const checked = selected.includes(region.value);
-                      const isLocked = !region.soon && isPaid(region);
+                      const badge = badgeFor(region);
                       return (
                         <label
                           key={region.value}
@@ -733,7 +747,13 @@ function CountryPicker({
                             <span className="picker-soon">Soon</span>
                           ) : (
                             <>
-                              {isLocked && <span className="picker-pro">$1.99</span>}
+                              {badge === 'free' && <span className="picker-free">1 free</span>}
+                              {badge === 'locked' && (
+                                <span className="picker-pro" title="Comes with the $1.99 day pass">
+                                  <LockIcon /> $1.99
+                                </span>
+                              )}
+                              {badge === 'price' && <span className="picker-pro">$1.99</span>}
                               <span className="country-chip-mark" aria-hidden>
                                 <CheckIcon />
                               </span>
@@ -1301,8 +1321,11 @@ function App() {
   // failures. Until the plan has loaded, a visitor counts as free.
   const plan = usePlan();
   const signedIn = useSignedIn();
-  // A free visitor runs the free countries; the rest need the day pass.
-  const runnable = (regions: string[]) => (plan === 'pro' ? regions : regions.filter((region) => !isProCountry(region)));
+  const freeTry = useFreeTry();
+  // A free visitor runs the free countries, plus one other with their free
+  // try; the rest need the day pass.
+  const runnable = (regions: string[]) =>
+    plan === 'pro' || freeTryCovers(regions, freeTry) ? regions : regions.filter((region) => !isProCountry(region));
 
   // A link can carry Pro countries, like a country page's "Test from Japan
   // now". A free visitor keeps only the free ones (or the starting ones if
@@ -1348,6 +1371,17 @@ function App() {
   }, []);
 
   function toggleRegion(value: string) {
+    // A locked country (the free try is used, or already on another country)
+    // goes straight to the day pass: sign-up if needed, then Stripe, and the
+    // test runs with it once the pass is on.
+    if (plan === 'free' && isProCountry(value) && !selected.includes(value)) {
+      const paid = selected.filter(isProCountry);
+      if (!freeTry || paid.length > 0) {
+        rememberCheckoutTest(normalizeUrl(url) ?? '', [...selected, value]);
+        startPass();
+        return;
+      }
+    }
     setLinkedPro([]);
     setSelected((current) =>
       current.includes(value) ? current.filter((region) => region !== value) : [...current, value],
@@ -1380,9 +1414,18 @@ function App() {
     try {
       const result = await runTest(target, region, video, pass, () => {});
       setResult(region, result);
+      // The free try is used once it showed the site; a failed or blocked
+      // test gets it back from the backend.
+      if (plan === 'free' && isProCountry(region) && result.state === 'ok' && !result.blocked) {
+        markFreeTryUsed();
+      }
     } catch (error) {
       if (!(error instanceof TestError)) {
         console.error(error);
+      }
+      // The backend says this address's free try is already used.
+      if (error instanceof TestError && isProCountry(region) && isPassNeededMessage(error.message)) {
+        markFreeTryUsed();
       }
       setResult(region, {
         state: 'error',
@@ -1441,9 +1484,9 @@ function App() {
     }
 
     const chosen = REGIONS.filter((region) => selected.includes(region.value)).map((region) => region.value);
-    // Other countries need the day pass: buy it straight away, and the test
-    // runs once it's on (the welcome effect below).
-    if (plan === 'free' && chosen.some(isProCountry)) {
+    // Other countries need the day pass, beyond the one free try: buy it
+    // straight away, and the test runs once it's on (the welcome effect below).
+    if (plan === 'free' && chosen.some(isProCountry) && !freeTryCovers(chosen, freeTry)) {
       rememberCheckoutTest(target, chosen);
       startPass();
       return;
@@ -1667,7 +1710,7 @@ function App() {
     }
   }
 
-  const startLabel = isSubmitting ? (checking ? 'Checking…' : 'Testing…') : startLabelFor(selected, plan);
+  const startLabel = isSubmitting ? (checking ? 'Checking…' : 'Testing…') : startLabelFor(selected, plan, freeTry);
 
   const shown = EXAMPLES[exampleIndex];
   // A free visitor runs the example from its free countries only, and the
@@ -1814,7 +1857,8 @@ function App() {
           )}
           {plan === 'free' && linkedPro.length === 0 && !isSubmitting && (
             <p className="plan-line">
-              The US and UK are free. Every other country, scroll videos and the live browser:{' '}
+              {freeTry ? 'The US and UK are free, and so is one test from any other country.' : 'The US and UK are free.'}{' '}
+              Every country, scroll videos and the live browser:{' '}
               <a href="/pricing?buy=pass">
                 <strong>$1.99 for 24 hours</strong>
               </a>
@@ -1919,6 +1963,12 @@ function App() {
               site={hostName(testedUrl)}
               countries={NEXT_COUNTRIES.map(labelOf)}
               onTry={tryMoreCountries}
+              freeCountry={freeTry ? labelOf(NEXT_COUNTRIES[0]) : undefined}
+              onTryFree={() => {
+                if (isSubmitting) return;
+                setSelected([NEXT_COUNTRIES[0]]);
+                void startTest(testedUrl, [NEXT_COUNTRIES[0]], false);
+              }}
             />
           )}
         </section>
@@ -2082,12 +2132,12 @@ function Sparkle({ className }: { className: string }) {
 
 // What the start button says. Free visitors see "free" at the moment they
 // act; Pro members don't need telling.
-function startLabelFor(selected: string[], plan: ReturnType<typeof usePlan>): string {
+function startLabelFor(selected: string[], plan: ReturnType<typeof usePlan>, freeTry: boolean): string {
   const count = selected.length;
   if (count === 0) return 'Test';
   const label = `Test ${count} ${count === 1 ? 'country' : 'countries'}`;
   if (plan === 'pro') return label;
-  return selected.some(isProCountry) ? `${label} · $1.99` : `${label} free`;
+  return selected.some(isProCountry) && !freeTryCovers(selected, freeTry) ? `${label} · $1.99` : `${label} free`;
 }
 
 function ResultCard({
@@ -2267,7 +2317,20 @@ const NEXT_COUNTRIES = ['germany', 'india', 'japan'];
 
 // NextCountries follows a test from the free countries only: the visitor has
 // seen their site where it's free, so offer the countries where it may differ.
-function NextCountries({ site, countries, onTry }: { site: string; countries: string[]; onTry: () => void }) {
+function NextCountries({
+  site,
+  countries,
+  onTry,
+  freeCountry,
+  onTryFree,
+}: {
+  site: string;
+  countries: string[];
+  onTry: () => void;
+  // Offered while the visitor still has their free test from another country.
+  freeCountry?: string;
+  onTryFree: () => void;
+}) {
   const names = joinNames(countries);
   return (
     <div role="note" className="after-trial">
@@ -2276,7 +2339,12 @@ function NextCountries({ site, countries, onTry }: { site: string; countries: st
         cookie banner. See it from every country for 24 hours, with scroll videos and the live browser: $1.99, paid once, no subscription.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onTry} className="picker-upsell-cta">
+        {freeCountry && (
+          <button type="button" onClick={onTryFree} className="picker-upsell-cta">
+            See it from {freeCountry}, free
+          </button>
+        )}
+        <button type="button" onClick={onTry} className={freeCountry ? 'text-button rounded-full px-3 py-1 text-sm font-semibold' : 'picker-upsell-cta'}>
           See it from {names}, $1.99
         </button>
       </div>

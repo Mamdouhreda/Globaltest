@@ -25,7 +25,9 @@ import (
 const (
 	// A test started from a country.
 	statTestStarted = "test_started"
-	// Refused a country that needs the day pass or Pro.
+	// A test used the one free test from a paid country.
+	statFreeTryUsed = "free_try_used"
+	// Refused a country that needs the day pass or Pro: the free try was used.
 	statPassNeeded = "pass_needed"
 	// Refused: today's free tests (the visitor's own, or everyone's) were used up.
 	statDailyLimitHit = "daily_limit_hit"
