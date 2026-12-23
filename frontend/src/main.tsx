@@ -552,18 +552,22 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Every country can be picked. For a free visitor with their free try, the
-  // paid ones say "1 free" until one is picked; then the rest carry a lock,
-  // and picking one goes to the day pass (App's toggleRegion).
+  // Every country can be picked. For a free visitor the US and UK say "Free";
+  // with their free try, the rest say "1 free" until one is picked, then carry
+  // a lock, and picking one goes to the day pass (App's toggleRegion). The
+  // price is said once, under the list, so a lock never reads as $1.99 each.
   const plan = usePlan();
   const freeTry = useFreeTry();
   const paidChosen = selected.filter(isProCountry);
-  const badgeFor = (region: Region): 'free' | 'locked' | 'price' | null => {
-    if (plan !== 'free' || region.soon || !isProCountry(region.value)) return null;
+  const badgeFor = (region: Region): 'free' | 'oneFree' | 'locked' | null => {
+    if (plan !== 'free' || region.soon) return null;
+    if (!isProCountry(region.value)) return 'free';
     const checked = selected.includes(region.value);
-    if (freeTry && (paidChosen.length === 0 || (paidChosen.length === 1 && checked))) return 'free';
-    return checked ? 'price' : 'locked';
+    if (freeTry && (paidChosen.length === 0 || (paidChosen.length === 1 && checked))) return 'oneFree';
+    return 'locked';
   };
+  // Beside the US and UK in the box: the free country still to pick.
+  const offerOneFree = plan === 'free' && freeTry && paidChosen.length === 0;
 
   const available = REGIONS.filter((region) => !region.soon);
   const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value));
@@ -649,6 +653,7 @@ function CountryPicker({
           <span aria-hidden className="min-w-0 flex-1 truncate text-left">
             {countCountries(chosen, available.length)}
           </span>
+          {offerOneFree && <span className="picker-free shrink-0">+1 free</span>}
           <svg viewBox="0 0 24 24" className="picker-chevron size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -747,13 +752,9 @@ function CountryPicker({
                             <span className="picker-soon">Soon</span>
                           ) : (
                             <>
-                              {badge === 'free' && <span className="picker-free">1 free</span>}
-                              {badge === 'locked' && (
-                                <span className="picker-pro" title="Comes with the $1.99 day pass">
-                                  <LockIcon /> $1.99
-                                </span>
-                              )}
-                              {badge === 'price' && <span className="picker-pro">$1.99</span>}
+                              {badge === 'free' && <span className="picker-free">Free</span>}
+                              {badge === 'oneFree' && <span className="picker-free">1 free</span>}
+                              {badge === 'locked' && <LockIcon />}
                               <span className="country-chip-mark" aria-hidden>
                                 <CheckIcon />
                               </span>
@@ -768,6 +769,14 @@ function CountryPicker({
             })}
           </div>
 
+          {plan === 'free' && (
+            <p className="picker-pass-line">
+              {offerOneFree ? 'Pick 1 more country free. ' : ''}All {available.length} countries:{' '}
+              <a href="/pricing?buy=pass">
+                <strong>$1.99 for 24 hours</strong>
+              </a>
+            </p>
+          )}
           <div className="picker-footer">
             <button
               type="button"
