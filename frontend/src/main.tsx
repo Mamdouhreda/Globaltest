@@ -534,11 +534,14 @@ function countCountries(chosen: Region[], total: number): string {
 function CountryPicker({
   selected,
   onToggle,
+  onUnlock,
   onSetAll,
   errorId,
 }: {
   selected: string[];
   onToggle: (value: string) => void;
+  // Buys the day pass, with this country added to the test.
+  onUnlock: (value: string) => void;
   onSetAll: (values: string[]) => void;
   errorId?: string;
 }) {
@@ -554,8 +557,9 @@ function CountryPicker({
 
   // Every country can be picked. For a free visitor the US and UK say "Free";
   // with their free try, the rest say "1 free" until one is picked, then carry
-  // a lock, and picking one goes to the day pass (App's toggleRegion). The
-  // price is said once, under the list, so a lock never reads as $1.99 each.
+  // a lock. Picking a locked one says under the list what it takes, with a
+  // button to open them all (lockedPick). The price is said once, there, so a
+  // lock never reads as $1.99 each.
   const plan = usePlan();
   const freeTry = useFreeTry();
   const paidChosen = selected.filter(isProCountry);
@@ -568,6 +572,15 @@ function CountryPicker({
   };
   // Beside the US and UK in the box: the free country still to pick.
   const offerOneFree = plan === 'free' && freeTry && paidChosen.length === 0;
+  const [lockedPick, setLockedPick] = useState<Region>();
+  function pick(region: Region) {
+    if (badgeFor(region) === 'locked' && !selected.includes(region.value)) {
+      setLockedPick(region);
+      return;
+    }
+    setLockedPick(undefined);
+    onToggle(region.value);
+  }
 
   const available = REGIONS.filter((region) => !region.soon);
   const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value));
@@ -582,6 +595,7 @@ function CountryPicker({
     setOpen(false);
     setQuery('');
     setPreview(undefined);
+    setLockedPick(undefined);
     if (returnFocus) {
       triggerRef.current?.focus();
     }
@@ -680,7 +694,7 @@ function CountryPicker({
                   event.preventDefault();
                   const first = matching.find((region) => !region.soon);
                   if (needle && first) {
-                    onToggle(first.value);
+                    pick(first);
                     setQuery('');
                   }
                 }
@@ -734,6 +748,7 @@ function CountryPicker({
                       return (
                         <label
                           key={region.value}
+                          title={badge === 'locked' ? 'Open all countries: $1.99 for 24 hours' : undefined}
                           onMouseEnter={() => setPreview(region.value)}
                           onMouseLeave={() => setPreview(undefined)}
                           onFocus={() => setPreview(region.value)}
@@ -743,7 +758,7 @@ function CountryPicker({
                             type="checkbox"
                             checked={checked}
                             disabled={region.soon}
-                            onChange={() => onToggle(region.value)}
+                            onChange={() => pick(region)}
                             className="sr-only"
                           />
                           <span aria-hidden>{region.flag}</span>
@@ -769,7 +784,17 @@ function CountryPicker({
             })}
           </div>
 
-          {plan === 'free' && (
+          {plan === 'free' && lockedPick ? (
+            <div role="status" className="picker-unlock">
+              <p>
+                <LockIcon /> <strong>{lockedPick.label}</strong> is locked. Open all {available.length} countries for 24
+                hours, with scroll videos and the live browser: $1.99, paid once.
+              </p>
+              <button type="button" onClick={() => onUnlock(lockedPick.value)} className="picker-upsell-cta">
+                Open all countries, $1.99
+              </button>
+            </div>
+          ) : plan === 'free' && (
             <p className="picker-pass-line">
               {offerOneFree ? 'Pick 1 more country free. ' : ''}All {available.length} countries:{' '}
               <a href="/pricing?buy=pass">
@@ -1379,18 +1404,15 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // A locked country's "Open all countries" goes to the day pass: sign-up if
+  // needed, then Stripe, and the test runs with that country once the pass is
+  // on.
+  function unlockCountry(value: string) {
+    rememberCheckoutTest(normalizeUrl(url) ?? '', [...new Set([...selected, value])]);
+    startPass();
+  }
+
   function toggleRegion(value: string) {
-    // A locked country (the free try is used, or already on another country)
-    // goes straight to the day pass: sign-up if needed, then Stripe, and the
-    // test runs with it once the pass is on.
-    if (plan === 'free' && isProCountry(value) && !selected.includes(value)) {
-      const paid = selected.filter(isProCountry);
-      if (!freeTry || paid.length > 0) {
-        rememberCheckoutTest(normalizeUrl(url) ?? '', [...selected, value]);
-        startPass();
-        return;
-      }
-    }
     setLinkedPro([]);
     setSelected((current) =>
       current.includes(value) ? current.filter((region) => region !== value) : [...current, value],
@@ -1797,6 +1819,7 @@ function App() {
                 <CountryPicker
                   selected={selected}
                   onToggle={toggleRegion}
+                  onUnlock={unlockCountry}
                   onSetAll={setSelected}
                   errorId={selected.length === 0 ? countryErrorId : undefined}
                 />

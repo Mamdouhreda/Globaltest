@@ -769,6 +769,21 @@
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+  /* What a locked country takes, once the visitor picks one */
+  .picker-unlock {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-top: 1px solid #f6c9bd;
+    background: #fff3f0;
+    color: #3a1408;
+    font-size: 13px;
+    text-align: center;
+  }
   .picker-footer {
     display: flex;
     flex-shrink: 0;
