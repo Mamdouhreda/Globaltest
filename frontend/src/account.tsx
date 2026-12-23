@@ -1,7 +1,7 @@
 import React from 'react';
 import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth, useClerk } from '@clerk/react';
 
-// The US and UK work signed out, and so does one free test from another
+// The US works signed out, and so does one free test from another
 // country; after that, other countries need the $1.99 day pass or Pro. Clerk
 // shows the sign-in box (Google, email and the rest are switched on in the Clerk
 // dashboard), and the backend checks the session token on each request.

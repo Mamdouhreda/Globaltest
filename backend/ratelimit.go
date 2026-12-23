@@ -67,7 +67,7 @@ func freeTryUsedMessage(region string) string {
 	if name == "" {
 		name = "other countries"
 	}
-	return fmt.Sprintf("You've used your free test from another country. Testing from %s needs a 24-hour pass: every country for $1.99, paid once. The US and UK stay free.", name)
+	return fmt.Sprintf("You've used your free test from another country. Testing from %s needs a 24-hour pass: every country for $1.99, paid once. The US stays free.", name)
 }
 
 // freeTryCounter is the one free test from a paid country each address gets,

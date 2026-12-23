@@ -152,14 +152,14 @@ const EXAMPLE_COUNTRIES = [COUNTRIES[1], COUNTRIES[6], COUNTRIES[2], COUNTRIES[5
 
 // The countries anyone can test from without Pro. Keep in step with
 // freeRegions in backend/billing.go, which is what actually enforces it.
-const FREE_COUNTRIES = new Set(['us', 'uk']);
+const FREE_COUNTRIES = new Set(['us']);
 
 const isProCountry = (value: string) => value !== '' && !FREE_COUNTRIES.has(value);
 // A free visitor's one free test from another country covers a selection with
 // exactly one paid country in it; two or more need the day pass.
 const freeTryCovers = (regions: string[], freeTry: boolean) =>
   freeTry && regions.filter(isProCountry).length === 1;
-// The backend's refusal once the day's free US and UK tests are used, by this
+// The backend's refusal once the day's free US tests are used, by this
 // visitor or, rarely, by everyone: "You've used today's free tests…" or "All
 // of today's free tests have been used…". Retrying can't help until tomorrow,
 // so the card offers Pro instead.
@@ -168,7 +168,7 @@ const isDailyLimitMessage = (message: string) => message.includes("today's free 
 const isPassNeededMessage = (message: string) => message.includes('24-hour pass');
 // The countries a first visit starts with: the free ones, so the first test
 // works without an account.
-const STARTING_COUNTRIES = ['us', 'uk'];
+const STARTING_COUNTRIES = ['us'];
 
 // One example per site, with a screenshot and a time for each example
 // country, and a scroll video for some.
@@ -555,7 +555,7 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Every country can be picked. For a free visitor the US and UK say "Free";
+  // Every country can be picked. For a free visitor the US says "Free";
   // with their free try, the rest say "1 free" until one is picked, then carry
   // a lock. Picking a locked one says under the list what it takes, with a
   // button to open them all (lockedPick). The price is said once, there, so a
@@ -570,7 +570,7 @@ function CountryPicker({
     if (freeTry && (paidChosen.length === 0 || (paidChosen.length === 1 && checked))) return 'oneFree';
     return 'locked';
   };
-  // Beside the US and UK in the box: the free country still to pick.
+  // Beside the US in the box: the free country still to pick.
   const offerOneFree = plan === 'free' && freeTry && paidChosen.length === 0;
   const [lockedPick, setLockedPick] = useState<Region>();
   function pick(region: Region) {
@@ -919,7 +919,7 @@ function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange
       label="Video"
       hint="+10 s"
       title="Also record a video of the whole page scrolling. About 10 s longer."
-      offer="A video of the whole page scrolling, from any country. It comes with the 24-hour pass, along with every country and the live browser. Your US and UK screenshots stay free."
+      offer="A video of the whole page scrolling, from any country. It comes with the 24-hour pass, along with every country and the live browser. Your US screenshots stay free."
     />
   );
 }
@@ -1889,7 +1889,7 @@ function App() {
           )}
           {plan === 'free' && linkedPro.length === 0 && !isSubmitting && (
             <p className="plan-line">
-              {freeTry ? 'The US and UK are free, and so is one test from any other country.' : 'The US and UK are free.'}{' '}
+              {freeTry ? 'The US is free, and so is one more country of your choice.' : 'The US is free.'}{' '}
               Every country, scroll videos and the live browser:{' '}
               <a href="/pricing?buy=pass">
                 <strong>$1.99 for 24 hours</strong>
@@ -2342,7 +2342,7 @@ function ResultCard({
 // In place of a result once the day's free tests are used: when they come
 // back, and the way to keep testing now. A signed-out visitor can also sign
 // up, which gives tests from other countries this month.
-// The Pro countries offered after a free US and UK test: big markets whose
+// The Pro countries offered after a free US test: big markets whose
 // sites often change language, prices and banners, and the country pages
 // search visitors pick most.
 const NEXT_COUNTRIES = ['germany', 'india', 'japan'];

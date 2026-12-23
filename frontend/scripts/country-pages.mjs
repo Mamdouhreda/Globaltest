@@ -38,7 +38,7 @@ const COUNTRIES = [
     short: 'the UK',
     title: 'the UK',
     city: 'London',
-    pro: false,
+    pro: true,
     intro:
       'See exactly what a visitor in the United Kingdom gets when they open your site. TestGlobally opens your address in a real Chrome browser running in a data centre in London and shows you a screenshot and the load time, so you can check your UK experience without a VPN.',
     checks: [
@@ -582,13 +582,13 @@ function countryPage(c) {
   const path = `/test-website-from/${c.slug}`;
   const appLink = `/?countries=${c.value}`;
   const plan = c.pro
-    ? `Your first test from ${c.short} is free, with no sign-up. After that, testing from ${c.short} takes a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid once, no subscription. It opens every country for a day, up to 50 tests, with a scrolling video of the whole page. The US and the UK stay free.`
+    ? `Your first test from ${c.short} is free, with no sign-up. After that, testing from ${c.short} takes a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid once, no subscription. It opens every country for a day, up to 50 tests, with a scrolling video of the whole page. The US stays free.`
     : `Testing from ${c.short} is free: no sign-up and no card, up to 12 tests a day.`;
   const faqs = [
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `Your first test from ${c.short} is free, with no sign-up. After that it takes a 24-hour pass: $1.99, paid once with no subscription, for every country and up to 50 tests. The US and the UK stay free, up to 12 tests a day.`
+        ? `Your first test from ${c.short} is free, with no sign-up. After that it takes a 24-hour pass: $1.99, paid once with no subscription, for every country and up to 50 tests. The US stays free, up to 12 tests a day.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -777,8 +777,8 @@ function hubPage() {
 ${items}
         </ul>
         <p>
-          The US and the UK are free, up to 12 tests a day with no sign-up, and so is your first test from any
-          other country. After that, the others take a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid
+          The US is free, up to 12 tests a day with no sign-up, and so is your first test from any other
+          country. After that, the others take a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid
           once, for every country, a scrolling video of the page and up to 50 tests.
         </p>
 
