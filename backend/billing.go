@@ -234,6 +234,20 @@ func requireUser(w http.ResponseWriter, r *http.Request) string {
 	return userID
 }
 
+// requirePassHolder is requireUser for what a day pass covers, which a pass
+// key bought without an account also opens (passHolder).
+func requirePassHolder(w http.ResponseWriter, r *http.Request) string {
+	userID, err := passHolder(r)
+	if err != nil {
+		if !errors.Is(err, errSignedOut) {
+			log.Printf("auth: %v", err)
+		}
+		http.Error(w, "Sign in first.", http.StatusUnauthorized)
+		return ""
+	}
+	return userID
+}
+
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
@@ -242,7 +256,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 // receiveMe tells the frontend whether the visitor is Pro, so it can show the
 // right button and unlock the Pro countries.
 func receiveMe(w http.ResponseWriter, r *http.Request) {
-	userID := requireUser(w, r)
+	userID := requirePassHolder(w, r)
 	if userID == "" {
 		return
 	}

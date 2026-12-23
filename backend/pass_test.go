@@ -1,6 +1,10 @@
 package main
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,5 +67,53 @@ func TestLiveCounterForPass(t *testing.T) {
 	}
 	if counter.limit != passLiveSessions {
 		t.Errorf("live limit on a pass = %d, want %d", counter.limit, passLiveSessions)
+	}
+}
+
+func TestPassKeys(t *testing.T) {
+	key, err := newPassKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := guestUserID(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Stored under a hash: the user ID must not work as, or contain, the key.
+	if !strings.HasPrefix(id, guestIDPrefix) || strings.Contains(id, key) || strings.Contains(id, key[:16]) {
+		t.Errorf("guest ID %q", id)
+	}
+	if again, _ := guestUserID(key); again != id {
+		t.Error("the same key gave two IDs")
+	}
+	other, _ := newPassKey()
+	if otherID, _ := guestUserID(other); otherID == id {
+		t.Error("two keys share an ID")
+	}
+	for _, bad := range []string{"", "abc", strings.Repeat("g", 64), strings.ToUpper(key), key + "0"} {
+		if _, err := guestUserID(bad); err == nil {
+			t.Errorf("accepted pass key %q", bad)
+		}
+	}
+}
+
+// A pass key opens what a pass covers, and never what needs an account.
+func TestPassKeyIsNotASignIn(t *testing.T) {
+	key, _ := newPassKey()
+	r := httptest.NewRequest(http.MethodGet, "/me", nil)
+	r.Header.Set("Authorization", "Guest "+key)
+
+	id, err := passHolder(r)
+	if err != nil || !strings.HasPrefix(id, guestIDPrefix) {
+		t.Errorf("passHolder = %q, %v", id, err)
+	}
+	w := httptest.NewRecorder()
+	if requireUser(w, r) != "" || w.Code != http.StatusUnauthorized {
+		t.Errorf("requireUser let a pass key in: %d", w.Code)
+	}
+
+	r.Header.Set("Authorization", "Guest nope")
+	if _, err := passHolder(r); err == nil || errors.Is(err, errSignedOut) {
+		t.Errorf("a malformed key should be an error, not signed out: %v", err)
 	}
 }

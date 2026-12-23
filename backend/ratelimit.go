@@ -115,7 +115,7 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 
 	pro := false
 	var a account
-	userID, err := signedInUser(r)
+	userID, err := passHolder(r)
 	switch {
 	case errors.Is(err, errSignedOut):
 	case err != nil:

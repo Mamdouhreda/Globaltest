@@ -156,12 +156,11 @@ function ProButton() {
   );
 }
 
-// The 24-hour pass button. Like ProButton, signed out it opens sign-in and
-// comes back with ?buy=pass, which goes straight on to Stripe. Links to the
-// pass from elsewhere on the site (PassLink) arrive the same way.
+// The 24-hour pass button: straight to Stripe, with no account needed (a
+// pass bought signed out goes on a pass key kept in this browser). Links to
+// the pass from elsewhere on the site arrive with ?buy=pass and carry on.
 function PassButton() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const clerk = useClerk();
+  const { isLoaded } = useAuth();
   const plan = usePlan();
   const pass = usePass();
   const [busy, setBusy] = React.useState(false);
@@ -178,23 +177,16 @@ function PassButton() {
     }
   }, []);
 
-  const signInFirst = React.useCallback(() => {
-    const back = `${window.location.pathname}?buy=pass`;
-    clerk.openSignUp({ forceRedirectUrl: back, signInForceRedirectUrl: back });
-  }, [clerk]);
-
-  // Arrived with ?buy=pass: carry on to Stripe, signing in first if needed.
+  // Arrived with ?buy=pass: carry on to Stripe.
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!isLoaded || params.get('buy') !== 'pass') return;
-    if (isSignedIn && plan === null) return;
+    if (!isLoaded || params.get('buy') !== 'pass' || plan === null) return;
     params.delete('buy');
     const rest = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
     document.getElementById('pass')?.scrollIntoView({ block: 'center' });
-    if (!isSignedIn) signInFirst();
-    else if (plan === 'free' || pass) buy();
-  }, [isLoaded, isSignedIn, plan, pass, buy, signInFirst]);
+    if (plan === 'free' || pass) buy();
+  }, [isLoaded, plan, pass, buy]);
 
   const onPro = plan === 'pro' && !pass;
   const label = busy ? 'Opening Stripe…' : pass ? 'Add 24 hours, $1.99' : 'Get a pass, $1.99';
@@ -202,8 +194,8 @@ function PassButton() {
     <>
       <button
         type="button"
-        onClick={() => (isSignedIn ? buy() : signInFirst())}
-        disabled={!isLoaded || (isSignedIn && plan === null) || busy || onPro}
+        onClick={() => buy()}
+        disabled={!isLoaded || plan === null || busy || onPro}
         className="plan-cta w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
       >
         {label}
@@ -213,9 +205,7 @@ function PassButton() {
           ? "You're on Pro, which already covers this."
           : pass
             ? `Your pass has ${passTimeLeft(pass.until)} and ${pass.testsLeft} tests.`
-            : isSignedIn
-              ? 'One secure payment with Stripe.'
-              : 'Create an account in a few seconds, then pay once with Stripe.'}
+            : 'No account needed. One secure payment with Stripe.'}
       </p>
       {error && (
         <p role="alert" className="mt-2 text-center text-sm text-[#b42318]">

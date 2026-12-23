@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -26,6 +30,43 @@ import (
 // treated as a free visitor.
 
 var errSignedOut = errors.New("signed out")
+
+// A day pass can be bought without an account. It then belongs to a pass key:
+// 32 random bytes, kept in the buyer's browser and sent as
+// "Authorization: Guest <key>". The users table keeps only a hash of it, as
+// the guest's user ID, so nothing stored there works as a key. A guest holds
+// a pass and nothing else: Pro and the account page still need a Clerk
+// sign-in (requireUser), and only what a pass covers takes a guest
+// (passHolder).
+const guestIDPrefix = "guest_"
+
+var passKeyPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func newPassKey() (string, error) {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(key), nil
+}
+
+// guestUserID is the user ID a pass key's pass is kept under.
+func guestUserID(key string) (string, error) {
+	if !passKeyPattern.MatchString(key) {
+		return "", errors.New("malformed pass key")
+	}
+	sum := sha256.Sum256([]byte(key))
+	return guestIDPrefix + hex.EncodeToString(sum[:20]), nil
+}
+
+// passHolder returns who sent r, for what a day pass covers: a signed-in
+// user, or the holder of a pass key. errSignedOut means neither.
+func passHolder(r *http.Request) (string, error) {
+	if key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Guest "); ok {
+		return guestUserID(key)
+	}
+	return signedInUser(r)
+}
 
 var (
 	clerkKeysOnce sync.Once

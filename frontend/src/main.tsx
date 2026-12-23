@@ -29,6 +29,7 @@ import { refreshPlan, PassCta,
   AccountProvider,
   authHeaders,
   markFreeTryUsed,
+  passLink,
   startPass,
   useFreeTry,
   usePlan,
@@ -1885,6 +1886,7 @@ function App() {
                   ? 'Your 24-hour pass is on: every country, video and live browsing.'
                   : "You're on Pro: every country, video and live browsing."}{' '}
               {welcomeReady && !welcomeSlow && (testedUrl ? 'Your test is running below.' : 'Pick any countries and test.')}
+              {welcome === 'pass' && welcomeReady && signedIn === false && <PassLinkNote />}
             </p>
           )}
           {plan === 'free' && linkedPro.length === 0 && !isSubmitting && (
@@ -2346,6 +2348,28 @@ function ResultCard({
 // sites often change language, prices and banners, and the country pages
 // search visitors pick most.
 const NEXT_COUNTRIES = ['germany', 'india', 'japan'];
+
+// A pass bought without an account lives in this browser. Its link opens it
+// in another one, so the pass isn't lost to a switch of device.
+function PassLinkNote() {
+  const [copied, setCopied] = useState(false);
+  const link = passLink();
+  if (!link) return null;
+  return (
+    <span className="mt-1 block">
+      It's saved in this browser. To use it on another device, open your pass link there:{' '}
+      <button
+        type="button"
+        onClick={() => {
+          void navigator.clipboard?.writeText(link).then(() => setCopied(true));
+        }}
+        className="text-button rounded-full px-2 py-0.5 text-sm font-semibold"
+      >
+        {copied ? 'Pass link copied' : 'Copy pass link'}
+      </button>
+    </span>
+  );
+}
 
 // NextCountries follows a test from the free countries only: the visitor has
 // seen their site where it's free, so offer the countries where it may differ.

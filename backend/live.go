@@ -92,7 +92,7 @@ func receiveLiveStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := requireUser(w, r)
+	userID := requirePassHolder(w, r)
 	if userID == "" {
 		return
 	}
@@ -351,7 +351,7 @@ func releaseLiveLock(client *dynamodb.Client, table, key, sessionID string) {
 // page calls it when the visitor closes the session or it ends on its own;
 // stopping one that has already ended is fine.
 func receiveLiveStop(w http.ResponseWriter, r *http.Request) {
-	userID := requireUser(w, r)
+	userID := requirePassHolder(w, r)
 	if userID == "" {
 		return
 	}

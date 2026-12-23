@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth, useClerk } from '@clerk/react';
+import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth } from '@clerk/react';
 
 // The US works signed out, and so does one free test from another
 // country; after that, other countries need the $1.99 day pass or Pro. Clerk
@@ -80,29 +80,68 @@ document.addEventListener(
   { capture: true },
 );
 
+// A day pass bought without an account belongs to a pass key the backend
+// hands out at checkout (receivePassCheckout in backend/pass.go). It's kept
+// here, in this browser, and sent as "Authorization: Guest <key>" whenever
+// no one is signed in. A pass link (/?passkey=<key>) opens the same pass in
+// another browser: the key is taken from the address and the address
+// cleaned at once.
+const PASS_KEY = 'passKey';
+const PASS_KEY_PATTERN = /^[0-9a-f]{64}$/;
+
+function readPassKey(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const linked = params.get('passkey');
+    if (linked !== null) {
+      params.delete('passkey');
+      const rest = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+      if (PASS_KEY_PATTERN.test(linked)) localStorage.setItem(PASS_KEY, linked);
+    }
+    const key = localStorage.getItem(PASS_KEY);
+    return key && PASS_KEY_PATTERN.test(key) ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+let passKey = readPassKey();
+
+function savePassKey(key: string): void {
+  passKey = key;
+  try {
+    localStorage.setItem(PASS_KEY, key);
+  } catch {
+    // Private browsing can refuse storage: the pass then lasts this page.
+  }
+}
+
+// The link that opens this browser's pass in another one, or null.
+export function passLink(): string | null {
+  return passKey ? `${window.location.origin}/?passkey=${passKey}` : null;
+}
+
 // Code outside React (runTest in main.tsx, startPass below) reads the
-// signed-in user's token and Clerk through these, set by TokenBridge below.
+// signed-in user's token through this, set by TokenBridge below.
 let tokenGetter: (() => Promise<string | null>) | undefined;
-let clerkShared: ReturnType<typeof useClerk> | undefined;
-let signedInNow = false;
 
 function TokenBridge() {
-  const { getToken, isLoaded, isSignedIn } = useAuth();
-  const clerk = useClerk();
+  const { getToken, isLoaded } = useAuth();
   tokenGetter = getToken;
-  clerkShared = clerk;
-  signedInNow = Boolean(isSignedIn);
 
-  // Back from signing up on the way to a pass (startPass): carry straight on
-  // to Stripe. The pricing page runs its own button for this.
+  // Arrived with ?buy=pass (a pass link from another page, or back from an
+  // older sign-up step): carry straight on to Stripe, once Clerk says whether
+  // they're signed in, so the pass lands on the right owner. The pricing page
+  // runs its own button for this.
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!isLoaded || !isSignedIn || params.get('buy') !== 'pass' || isPricingPage()) return;
+    if (!isLoaded || params.get('buy') !== 'pass' || isPricingPage()) return;
     params.delete('buy');
     const rest = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
     void payForPass();
-  }, [isLoaded, isSignedIn]);
+  }, [isLoaded]);
   return null;
 }
 
@@ -120,54 +159,13 @@ async function payForPass(): Promise<void> {
 }
 
 // startPass buys the $1.99 day pass from wherever the visitor is: straight to
-// Stripe when signed in, otherwise a quick sign-up first, which comes back
-// here with ?buy=pass and carries on (TokenBridge). No stop at the pricing
+// Stripe, signed in or not. Signed out, the pass goes on a pass key kept in
+// this browser, so there's no account to make first. No stop at the pricing
 // page on the way.
 export function startPass(): void {
-  if (signedInNow) {
-    void payForPass();
-    return;
-  }
-  if (!clerkShared) {
-    window.location.assign('/pricing?buy=pass');
-    return;
-  }
-  const params = new URLSearchParams(window.location.search);
-  params.set('buy', 'pass');
-  const back = `${window.location.pathname}?${params.toString()}`;
-  clerkShared.openSignUp({ forceRedirectUrl: back, signInForceRedirectUrl: back });
-  showPassSteps();
+  void payForPass();
 }
 
-// Clerk's sign-up box can't say why it's there, so while it's open on the way
-// to a pass a note above it does: what this step is, and what comes next.
-function showPassSteps(): void {
-  if (document.getElementById('pass-steps')) return;
-  const note = document.createElement('div');
-  note.id = 'pass-steps';
-  note.setAttribute('role', 'status');
-  note.innerHTML =
-    '<strong>Step 1 of 2:</strong> create your free account. <strong>Next:</strong> pay $1.99 with Stripe, and your test runs straight away.';
-  document.body.append(note);
-  // Gone when the box closes, whether they finished or not.
-  let seen = false;
-  const watch = new MutationObserver(() => {
-    const open = Boolean(document.querySelector('.cl-modalBackdrop'));
-    if (open) seen = true;
-    if (seen && !open) {
-      note.remove();
-      watch.disconnect();
-    }
-  });
-  watch.observe(document.body, { childList: true, subtree: true });
-  // If the box never shows, don't leave the note behind.
-  window.setTimeout(() => {
-    if (!seen) {
-      note.remove();
-      watch.disconnect();
-    }
-  }, 5000);
-}
 
 // Every link to the pass ("/pricing?buy=pass") buys it in place. main.tsx
 // listens for the same click to remember the test being set up, which runs
@@ -194,10 +192,12 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-// The Authorization header for a signed-in visitor; empty when signed out.
+// The Authorization header for a signed-in visitor, or for a pass key when
+// signed out; empty when neither.
 export async function authHeaders(): Promise<Record<string, string>> {
   const token = await tokenGetter?.();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  if (token) return { Authorization: `Bearer ${token}` };
+  return passKey ? { Authorization: `Guest ${passKey}` } : {};
 }
 
 // One /me request per page and signed-in user, shared by every component
@@ -242,13 +242,15 @@ function useMe(): { signedIn: boolean | null; me: Me | null } {
 
   React.useEffect(() => {
     if (!isLoaded) return;
-    if (!isSignedIn || !userId) {
+    // Signed out, a pass key bought without an account still has a plan.
+    const holder = isSignedIn && userId ? userId : passKey ? 'guest' : null;
+    if (!holder) {
       planRequest = undefined;
       setMe(null);
       return;
     }
-    if (planRequest?.userId !== userId) {
-      planRequest = { userId, me: fetchMe() };
+    if (planRequest?.userId !== holder) {
+      planRequest = { userId: holder, me: fetchMe() };
     }
     let cancelled = false;
     planRequest.me.then((result) => {
@@ -267,11 +269,11 @@ export function useSignedIn(): boolean | null {
   return useMe().signedIn;
 }
 
-// The visitor's plan: null while loading, 'free' when signed out. A day
-// pass counts as Pro while it runs.
+// The visitor's plan: null while loading, 'free' when signed out with no
+// pass key. A day pass counts as Pro while it runs.
 export function usePlan(): Plan | null {
   const { signedIn, me } = useMe();
-  if (signedIn === false) return 'free';
+  if (signedIn === false && !passKey) return 'free';
   if (!me) return null;
   return me.plan === 'pass' ? 'pro' : me.plan;
 }
@@ -362,7 +364,10 @@ export async function goToBilling(kind: 'checkout' | 'portal' | 'pass'): Promise
   if (!response.ok) {
     throw new Error((await response.text()).trim() || "Couldn't reach billing. Try again in a moment.");
   }
-  const { url } = (await response.json()) as { url: string };
+  const { url, passKey: newKey } = (await response.json()) as { url: string; passKey?: string };
+  // A pass bought signed out goes on this key: keep it before leaving for
+  // Stripe, so the pass is here when they come back.
+  if (newKey && PASS_KEY_PATTERN.test(newKey)) savePassKey(newKey);
   window.location.assign(url);
 }
 

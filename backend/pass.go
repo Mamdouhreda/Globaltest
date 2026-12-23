@@ -69,13 +69,28 @@ func passWindow(a account, now time.Time) (start, until int64) {
 	return now.Unix(), from.Add(passLength).Unix()
 }
 
-// receivePassCheckout starts a Stripe Checkout for one day pass.
+// receivePassCheckout starts a Stripe Checkout for one day pass. Someone
+// signed out needs no account: they get a new pass key, which the page keeps
+// and the pass is recorded under (passHolder). A pass key already held buys
+// another 24 hours on the same key.
 func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
-	userID := requireUser(w, r)
-	if userID == "" {
+	ctx := r.Context()
+	userID, err := passHolder(r)
+	passKey := ""
+	switch {
+	case errors.Is(err, errSignedOut):
+		passKey, err = newPassKey()
+		if err != nil {
+			log.Printf("pass checkout: %v", err)
+			http.Error(w, "couldn't start checkout", http.StatusServiceUnavailable)
+			return
+		}
+		userID, _ = guestUserID(passKey)
+	case err != nil:
+		log.Printf("auth: %v", err)
+		http.Error(w, signInExpiredMessage, http.StatusUnauthorized)
 		return
 	}
-	ctx := r.Context()
 	a, err := loadAccount(ctx, userID)
 	if err != nil {
 		log.Printf("pass checkout: %v", err)
@@ -126,7 +141,11 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	countEvent(ctx, statPassCheckoutStarted)
-	writeJSON(w, map[string]string{"url": session.URL})
+	response := map[string]string{"url": session.URL}
+	if passKey != "" {
+		response["passKey"] = passKey
+	}
+	writeJSON(w, response)
 }
 
 // passPaid handles a completed day-pass Checkout from the webhook.
@@ -143,7 +162,12 @@ func passPaid(ctx context.Context, session stripe.CheckoutSession) error {
 		log.Printf("stripe: pass session %s has no user", session.ID)
 		return nil
 	}
-	granted, err := grantPass(ctx, userID, session.ID, time.Now().UTC())
+	// Kept for a guest, who has no account, so support can find their pass.
+	email := ""
+	if session.CustomerDetails != nil {
+		email = session.CustomerDetails.Email
+	}
+	granted, err := grantPass(ctx, userID, session.ID, email, time.Now().UTC())
 	if err != nil {
 		return err
 	}
@@ -157,7 +181,7 @@ func passPaid(ctx context.Context, session stripe.CheckoutSession) error {
 // grantPass starts (or extends) the user's pass for one Checkout session.
 // Stripe can send the same webhook more than once, so a session already
 // counted is skipped: it reports false then.
-func grantPass(ctx context.Context, userID, sessionID string, now time.Time) (bool, error) {
+func grantPass(ctx context.Context, userID, sessionID, email string, now time.Time) (bool, error) {
 	table := os.Getenv("USERS_TABLE")
 	if table == "" {
 		return false, errors.New("USERS_TABLE is not set")
@@ -171,17 +195,23 @@ func grantPass(ctx context.Context, userID, sessionID string, now time.Time) (bo
 	if err != nil {
 		return false, err
 	}
+	update := "SET passStart = :start, passUntil = :until, passSession = :session, updatedAt = :now"
+	values := map[string]types.AttributeValue{
+		":start":   &types.AttributeValueMemberN{Value: strconv.FormatInt(start, 10)},
+		":until":   &types.AttributeValueMemberN{Value: strconv.FormatInt(until, 10)},
+		":session": &types.AttributeValueMemberS{Value: sessionID},
+		":now":     &types.AttributeValueMemberS{Value: now.Format(time.RFC3339)},
+	}
+	if email != "" {
+		update += ", passEmail = :email"
+		values[":email"] = &types.AttributeValueMemberS{Value: email}
+	}
 	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
-		TableName:           aws.String(table),
-		Key:                 map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: userID}},
-		UpdateExpression:    aws.String("SET passStart = :start, passUntil = :until, passSession = :session, updatedAt = :now"),
-		ConditionExpression: aws.String("attribute_not_exists(passSession) OR passSession <> :session"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":start":   &types.AttributeValueMemberN{Value: strconv.FormatInt(start, 10)},
-			":until":   &types.AttributeValueMemberN{Value: strconv.FormatInt(until, 10)},
-			":session": &types.AttributeValueMemberS{Value: sessionID},
-			":now":     &types.AttributeValueMemberS{Value: now.Format(time.RFC3339)},
-		},
+		TableName:                 aws.String(table),
+		Key:                       map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: userID}},
+		UpdateExpression:          aws.String(update),
+		ConditionExpression:       aws.String("attribute_not_exists(passSession) OR passSession <> :session"),
+		ExpressionAttributeValues: values,
 	})
 	var done *types.ConditionalCheckFailedException
 	if errors.As(err, &done) {
