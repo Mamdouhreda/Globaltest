@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -96,7 +97,9 @@ func main() {
 	// time and cost to every test.
 	recordVideo := os.Getenv("RECORD_VIDEO") == "true"
 
-	capture, captureErr := captureSite(ctx, targetURL, recordVideo)
+	capture, captureErr := captureWithRetry(ctx, func(ctx context.Context, answerWait time.Duration) (captureResult, error) {
+		return captureSite(ctx, targetURL, recordVideo, answerWait)
+	})
 	cancel()
 
 	res := result{URL: targetURL}
@@ -166,8 +169,9 @@ type captureResult struct {
 // without it) and relies on the caller-supplied context deadline instead of
 // running unbounded, since a hung page on Fargate would otherwise bill
 // indefinitely. All of Chromium's traffic goes through the proxy in proxy.go,
-// so it can only reach public addresses.
-func captureSite(ctx context.Context, siteURL string, recordVideo bool) (captureResult, error) {
+// so it can only reach public addresses. If answerWait isn't zero, it gives up
+// with errNotLoaded when the site has sent nothing by then: see retry.go.
+func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWait time.Duration) (captureResult, error) {
 	if err := checkTargetURL(ctx, siteURL); err != nil {
 		return captureResult{}, err
 	}
@@ -238,7 +242,27 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 	// people there see instead of a bare timeout (obereg.app from Brazil and
 	// Spain on 11 Dec). Any other navigation error still fails the test.
 	loadCtx, loadCancel := context.WithTimeout(taskCtx, loadWait)
+	noAnswer := func() bool {
+		responsesMu.Lock()
+		defer responsesMu.Unlock()
+		return len(responses) == 0
+	}
+	var gaveUp atomic.Bool
+	if answerWait > 0 {
+		timer := time.AfterFunc(answerWait, func() {
+			if noAnswer() {
+				gaveUp.Store(true)
+				loadCancel()
+			}
+		})
+		defer timer.Stop()
+	}
 	navErr := chromedp.Run(loadCtx, chromedp.Navigate(siteURL))
+	if navErr != nil && gaveUp.Load() && ctx.Err() == nil {
+		loadCancel()
+		log.Printf("no answer from the site after %s", answerWait)
+		return captureResult{}, errNotLoaded
+	}
 	stillLoading := navErr != nil && loadCtx.Err() == context.DeadlineExceeded && ctx.Err() == nil
 	loadCancel()
 	if navErr != nil && !stillLoading {
@@ -256,7 +280,8 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool) (capture
 	bodyCancel()
 	if bodyErr != nil && ctx.Err() == nil {
 		if stillLoading {
-			return captureResult{}, fmt.Errorf("%s: %w", notLoadedError, bodyErr)
+			log.Printf("still no page body, site had answered: %v", !noAnswer())
+			return captureResult{}, fmt.Errorf("%w: %w", errNotLoaded, bodyErr)
 		}
 		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", bodyErr)
 	}
