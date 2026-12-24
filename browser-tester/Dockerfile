@@ -17,8 +17,9 @@ FROM chromedp/headless-shell:latest
 # empty boxes. Noto's core set covers the first three; Noto CJK covers the
 # rest, with the right glyph shapes for each of Japan, Korea, Taiwan and
 # Hong Kong rather than one Chinese-style font for all of them.
+# Noto Color Emoji draws emoji, which otherwise came out as empty boxes too.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk \
+  && apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/*
 
 # ffmpeg encodes the scroll recording into an MP4. A static build is ~100MB,
