@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
-import { AccountButton, AccountProvider, countEvent, goToBilling, passTimeLeft, usePass, usePlan } from './account';
+import { AccountButton, AccountProvider, countEvent, goToBilling, passTimeLeft, takePassError, usePass, usePlan } from './account';
 import msnUs from './assets/example-msn-us.png';
 import msnBrazil from './assets/example-msn-brazil.png';
 import msnGermany from './assets/example-msn-germany.png';
@@ -157,8 +157,8 @@ function ProButton() {
 }
 
 // The 24-hour pass button: straight to Stripe, with no account needed (a
-// pass bought signed out goes on a pass key kept in this browser). Links to
-// the pass from elsewhere on the site arrive with ?buy=pass and carry on.
+// pass bought signed out goes on a pass key kept in this browser). Opening
+// /pricing?buy=pass only brings the button into view: paying takes a click.
 function PassButton() {
   const { isLoaded } = useAuth();
   const plan = usePlan();
@@ -177,16 +177,16 @@ function PassButton() {
     }
   }, []);
 
-  // Arrived with ?buy=pass: carry on to Stripe.
+  // Arrived with ?buy=pass: show the pass, and why checkout failed if it did.
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!isLoaded || params.get('buy') !== 'pass' || plan === null) return;
+    if (params.get('buy') !== 'pass') return;
     params.delete('buy');
     const rest = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
     document.getElementById('pass')?.scrollIntoView({ block: 'center' });
-    if (plan === 'free' || pass) buy();
-  }, [isLoaded, plan, pass, buy]);
+    setError(takePassError());
+  }, []);
 
   const onPro = plan === 'pro' && !pass;
   const label = busy ? 'Opening Stripe…' : pass ? 'Add 24 hours, $1.99' : 'Get a pass, $1.99';

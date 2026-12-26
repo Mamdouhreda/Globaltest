@@ -129,20 +129,20 @@ let tokenGetter: (() => Promise<string | null>) | undefined;
 function TokenBridge() {
   const { getToken, isLoaded } = useAuth();
   tokenGetter = getToken;
-
-  // Arrived with ?buy=pass (a pass link from another page, or back from an
-  // older sign-up step): carry straight on to Stripe, once Clerk says whether
-  // they're signed in, so the pass lands on the right owner. The pricing page
-  // runs its own button for this.
-  React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (!isLoaded || params.get('buy') !== 'pass' || isPricingPage()) return;
-    params.delete('buy');
-    const rest = params.toString();
-    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
-    void payForPass();
-  }, [isLoaded]);
   return null;
+}
+
+// Why the last pass checkout didn't open, for the pricing page to show once.
+const PASS_ERROR = 'passError';
+
+export function takePassError(): string {
+  try {
+    const message = sessionStorage.getItem(PASS_ERROR) ?? '';
+    sessionStorage.removeItem(PASS_ERROR);
+    return message;
+  } catch {
+    return '';
+  }
 }
 
 const isPricingPage = () => window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/pricing';
@@ -151,9 +151,15 @@ async function payForPass(): Promise<void> {
   document.documentElement.classList.add('is-paying');
   try {
     await goToBilling('pass');
-  } catch {
-    // The pricing page shows why (already on Pro, Stripe down) and a retry.
+  } catch (err) {
+    // The pricing page shows why (already on Pro, Stripe down) and a button
+    // to try again.
     document.documentElement.classList.remove('is-paying');
+    try {
+      sessionStorage.setItem(PASS_ERROR, err instanceof Error ? err.message : String(err));
+    } catch {
+      // Without storage they still get the button, just not the reason.
+    }
     window.location.assign('/pricing?buy=pass');
   }
 }
@@ -167,14 +173,16 @@ export function startPass(): void {
 }
 
 
-// Every link to the pass ("/pricing?buy=pass") buys it in place. main.tsx
+// A click on any link to the pass ("/pricing?buy=pass") buys it in place. Only
+// a click does: opening that address just shows the pass on the pricing page,
+// so crawlers following the link don't open Stripe checkouts. main.tsx
 // listens for the same click to remember the test being set up, which runs
 // once the pass is on.
 document.addEventListener(
   'click',
   (event) => {
     const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-    if (!link || isPricingPage() || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
     const target = new URL(link.href, window.location.href);
     if (target.pathname.replace(/\.html$/, '') !== '/pricing' || target.searchParams.get('buy') !== 'pass') return;
     event.preventDefault();
