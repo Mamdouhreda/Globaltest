@@ -349,6 +349,14 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWa
 		// Pages fill in images and news after they report ready, so give them
 		// a moment before the screenshot.
 		chromedp.Sleep(screenshotSettle),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			reserve := saveNeeds
+			if recordVideo {
+				reserve = videoNeeds
+			}
+			waitForLoader(ctx, reserve)
+			return nil
+		}),
 		chromedp.CaptureScreenshot(&screenshot),
 	); err != nil {
 		return captureResult{}, fmt.Errorf("failed to capture URL in Chrome: %w", err)

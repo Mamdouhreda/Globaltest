@@ -3308,6 +3308,14 @@ html.is-pay-open {
   margin-top: 2px;
   color: #15803d;
 }
+/* Why it's safe to pay: shown on phones too, unlike the list above it. */
+.pay-summary .pay-trust {
+  padding-top: 18px;
+  border-top: 1px solid rgb(180 42 14 / 0.16);
+}
+.pay-trust a {
+  text-decoration: underline;
+}
 .pay-small {
   margin-top: 22px;
   color: #7a4a3c;
@@ -3383,9 +3391,15 @@ html.is-pay-open {
     width: 20px;
   }
   /* The form should be in view straight away on a phone. */
-  .pay-summary ul,
+  .pay-summary ul:not(.pay-trust),
   .pay-small {
     display: none;
+  }
+  .pay-summary .pay-trust {
+    gap: 6px;
+    margin-top: 12px;
+    padding-top: 12px;
+    font-size: 13px;
   }
   .pay-form {
     padding: 12px 4px;

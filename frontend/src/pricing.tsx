@@ -41,18 +41,18 @@ const PLANS: Plan[] = [
     ],
   },
   {
-    name: '24-hour pass',
-    tagline: 'One site to check today? Pay once.',
+    name: '48-hour pass',
+    tagline: 'Check, fix and check again. Pay once.',
     monthly: 1.99,
     per: 'once',
-    note: 'No subscription, nothing to cancel',
+    note: 'No subscription. Full refund within 7 days',
     cta: 'Get a pass',
     features: [
-      'Every country, for 24 hours',
+      'Every country, for 48 hours',
       '50 tests (1 test = 1 country)',
       'Scrolling video of the whole page',
       'Live browser in the country, 3 sessions',
-      'Buy another any time to add 24 hours',
+      'Buy another any time to add 48 hours',
     ],
   },
   {
@@ -156,7 +156,7 @@ function ProButton() {
   );
 }
 
-// The 24-hour pass button: opens the payment pop-up, with no account needed (a
+// The 48-hour pass button: opens the payment pop-up, with no account needed (a
 // pass bought signed out goes on a pass key kept in this browser). Opening
 // /pricing?buy=pass only brings the button into view: paying takes a click.
 function PassButton() {
@@ -177,7 +177,7 @@ function PassButton() {
   }, []);
 
   const onPro = plan === 'pro' && !pass;
-  const label = pass ? 'Add 24 hours, $1.99' : 'Get a pass, $1.99';
+  const label = pass ? 'Add 48 hours, $1.99' : 'Get a pass, $1.99';
   return (
     <>
       <button
@@ -301,7 +301,7 @@ function Pricing() {
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-700 sm:text-lg">
           Test your site from the US for free, plus one test from any other country. After that, the rest take a
-          24-hour pass: $1.99, paid once, no subscription. Testing often? Pro unlocks everything for $9 a month.
+          48-hour pass: $1.99, paid once, no subscription. Testing often? Pro unlocks everything for $9 a month.
         </p>
       </div>
 

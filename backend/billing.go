@@ -50,7 +50,7 @@ var regionNames = map[string]string{
 }
 
 const (
-	proOnlyVideoMessage  = "Video comes with the $1.99 day pass, with every country and the live browser. See testglobally.com/pricing."
+	proOnlyVideoMessage  = "Video comes with the 48-hour pass ($1.99), with every country and the live browser. See testglobally.com/pricing."
 	proLimitMessage      = "You've used this month's Pro tests. They reset when your plan renews."
 	signInExpiredMessage = "Your sign-in has expired. Refresh the page and try again."
 )
@@ -317,6 +317,7 @@ func receiveCheckout(w http.ResponseWriter, r *http.Request) {
 		AllowPromotionCodes: stripe.Bool(true),
 		SuccessURL:          stripe.String(site + "/?pro=welcome"),
 		CancelURL:           stripe.String(site + "/pricing"),
+		BrandingSettings:    checkoutBranding(),
 	}
 	// Someone who had Pro before keeps their Stripe customer, card and invoices.
 	if a.StripeCustomerID != "" {

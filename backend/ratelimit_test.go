@@ -73,9 +73,9 @@ func TestFreeTryCounter(t *testing.T) {
 
 func TestFreeTryUsedMessage(t *testing.T) {
 	message := freeTryUsedMessage("southafrica")
-	// The page offers the pass on "24-hour pass", and must not take it for a
+	// The page offers the pass on "48-hour pass", and must not take it for a
 	// daily limit, which it keys on "today's free tests".
-	for _, part := range []string{"South Africa", "24-hour pass", "$1.99", "free test"} {
+	for _, part := range []string{"South Africa", "48-hour pass", "$1.99", "free test"} {
 		if !strings.Contains(message, part) {
 			t.Errorf("message %q should contain %q", message, part)
 		}

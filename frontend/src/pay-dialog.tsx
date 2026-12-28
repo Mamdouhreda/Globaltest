@@ -41,6 +41,14 @@ function getStripe(key: string) {
   return stripePromise;
 }
 
+function TrustIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
 function PayDialog({ publishableKey, createSession, onHosted, onClose }: Props & { onClose: () => void }) {
   const formRef = React.useRef<HTMLDivElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -92,7 +100,7 @@ function PayDialog({ publishableKey, createSession, onHosted, onClose }: Props &
           </svg>
         </button>
         <section className="pay-summary">
-          <p className="pay-eyebrow">24-hour pass</p>
+          <p className="pay-eyebrow">48-hour pass</p>
           <h2 id="pay-title">Open all {FLAGS.length} countries</h2>
           <p className="pay-price">
             <strong>$1.99</strong> paid once, nothing renews
@@ -111,6 +119,19 @@ function PayDialog({ publishableKey, createSession, onHosted, onClose }: Props &
                 {item}
               </li>
             ))}
+          </ul>
+          <ul className="pay-trust">
+            <li>
+              <TrustIcon d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z" />
+              Card details go straight to Stripe. We never see them.
+            </li>
+            <li>
+              <TrustIcon d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />
+              <span>
+                Doesn't work for you? Email{' '}
+                <a href="mailto:support@testglobally.com">support@testglobally.com</a> within 7 days for a full refund.
+              </span>
+            </li>
           </ul>
           <p className="pay-small">
             Your pass starts as soon as you pay. <a href="/terms" target="_blank" rel="noopener">Terms</a>

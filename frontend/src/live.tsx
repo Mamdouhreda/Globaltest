@@ -229,7 +229,7 @@ export function LiveDialog({
         setPhase({
           kind: 'error',
           message: response.status >= 500 ? "Couldn't start the live browser. Try again in a moment." : text,
-          upsell: text.includes('part of Pro') || text.includes('day pass'),
+          upsell: text.includes('part of Pro') || /(day|\d+-hour) pass/.test(text),
         });
         return;
       }
@@ -406,10 +406,10 @@ export function LiveDialog({
                   <p className="font-semibold text-slate-900">Browse your site live, as a visitor in {region.label}</p>
                   <p className="text-sm text-slate-600">
                     Click, scroll and type on a real browser in the country, up to 5 minutes at a time. Check checkout,
-                    prices and cookie banners the way local visitors see them. The 24-hour pass includes 3 live sessions,
+                    prices and cookie banners the way local visitors see them. The 48-hour pass includes 3 live sessions,
                     with every country and scroll videos.
                   </p>
-                  <PassCta label="Get the day pass, $1.99" />
+                  <PassCta label="Get the 48-hour pass, $1.99" />
                 </>
               )}
               {phase.kind === 'ended' && (
@@ -424,7 +424,7 @@ export function LiveDialog({
                 <>
                   <p className="font-semibold text-rose-800">{phase.message}</p>
                   {phase.upsell ? (
-                    <PassCta label="Get the day pass, $1.99" />
+                    <PassCta label="Get the 48-hour pass, $1.99" />
                   ) : (
                     !phase.message.includes("this month's") &&
                     !phase.message.includes("can't be opened") && (

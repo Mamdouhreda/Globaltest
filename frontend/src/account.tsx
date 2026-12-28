@@ -281,7 +281,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
 
 // One /me request per page and signed-in user, shared by every component
 // that asks (the header badge and the pricing cards both do).
-// A day pass ($1.99, 24 hours) comes back as plan "pass": it opens what Pro
+// A day pass ($1.99, 48 hours) comes back as plan "pass": it opens what Pro
 // does, so the page treats it as Pro (usePlan), and usePass says how long
 // it has left.
 type Me = { plan: Plan | 'pass'; passUntil?: number; passTestsLeft?: number };
@@ -373,7 +373,7 @@ export function passTimeLeft(until: number): string {
 
 // The offer wherever a free visitor meets a country or extra they can't use:
 // the $1.99 day pass, bought in place (startPass, through the link).
-export function PassCta({ label = 'Every country, video and live, 24 hours: $1.99', className = 'picker-upsell-cta' }: { label?: string; className?: string }) {
+export function PassCta({ label = 'Every country, video and live, 48 hours: $1.99', className = 'picker-upsell-cta' }: { label?: string; className?: string }) {
   return (
     <a href="/pricing?buy=pass" className={className}>
       {label}
@@ -397,8 +397,8 @@ function ProBadge() {
     return (
       <a
         href="/account"
-        title={`24-hour pass: ${pass.testsLeft} tests left`}
-        aria-label="24-hour pass: see how long it has left"
+        title={`48-hour pass: ${pass.testsLeft} tests left`}
+        aria-label="48-hour pass: see how long it has left"
         className="inline-flex items-center gap-1 rounded-full bg-[#d03011] px-2.5 py-1 text-xs font-bold tracking-wide text-white shadow-sm hover:bg-[#b0280e]"
       >
         <StarIcon />

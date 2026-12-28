@@ -18,7 +18,8 @@ const (
 	firstAnswerWait = 12 * time.Second
 	// retryNeeds is the time a second try can take without a video: starting
 	// the browser, loadWait, and the wait for a body. With less than this
-	// left of captureBudget, the first try's outcome stands.
+	// left of captureBudget, the first try's outcome stands. A loading screen
+	// (loader.go) only gets what's left over.
 	retryNeeds = 35 * time.Second
 )
 

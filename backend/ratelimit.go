@@ -61,13 +61,13 @@ type testGrant struct {
 const freeTryLifetime = 30 * 24 * time.Hour
 
 // freeTryUsedMessage refuses a paid country once the address's free test is
-// used. The page keys on "24-hour pass" to offer the pass.
+// used. The page keys on "48-hour pass" to offer the pass.
 func freeTryUsedMessage(region string) string {
 	name := regionNames[region]
 	if name == "" {
 		name = "other countries"
 	}
-	return fmt.Sprintf("You've used your free test from another country. Testing from %s needs a 24-hour pass: every country for $1.99, paid once. The US stays free.", name)
+	return fmt.Sprintf("You've used your free test from another country. Testing from %s needs a 48-hour pass: every country for $1.99, paid once. The US stays free.", name)
 }
 
 // freeTryCounter is the one free test from a paid country each address gets,

@@ -11,7 +11,7 @@ import './styles.css';
 
 type Details = {
   plan: 'free' | 'pro' | 'pass';
-  // When a running 24-hour pass ends (Unix seconds)
+  // When a running 48-hour pass ends (Unix seconds)
   passUntil?: number;
   status?: string;
   periodEnd?: number;
@@ -149,7 +149,7 @@ function Account() {
     return (
       <Card>
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Your plan</p>
-        <h2 className="mt-1 text-2xl font-bold text-[#3a1408]">24-hour pass</h2>
+        <h2 className="mt-1 text-2xl font-bold text-[#3a1408]">48-hour pass</h2>
         {signedInAs}
         <p className="mt-4 text-sm text-slate-700">
           Every country, the scrolling video and live browsing
@@ -171,7 +171,7 @@ function Account() {
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro, $9/month: 1,000 tests'}
         </button>
         <button type="button" onClick={startPass} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
-          Add 24 hours, $1.99
+          Add 48 hours, $1.99
         </button>
         {actionError && <ErrorText>{actionError}</ErrorText>}
       </Card>
@@ -192,7 +192,7 @@ function Account() {
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro'}
         </button>
         <button type="button" onClick={startPass} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
-          Or 24 hours for $1.99, no subscription
+          Or 48 hours for $1.99, no subscription
         </button>
         {details.hasBilling && (
           <button type="button" onClick={() => billing('portal')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">

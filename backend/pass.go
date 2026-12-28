@@ -16,14 +16,14 @@ import (
 )
 
 // The day pass is a one-off $1.99 payment for someone with one site to check
-// once, for whom $9 a month is too much. For 24 hours it unlocks what Pro
+// once, for whom $9 a month is too much. For 48 hours it unlocks what Pro
 // does (every country, video, live browsing), with its own smaller caps. It
 // is a Stripe Checkout in payment mode, not a subscription: nothing renews.
 // The webhook records passStart and passUntil on the user's row.
 
 const (
 	passPriceCents   = 199
-	passLength       = 24 * time.Hour
+	passLength       = 48 * time.Hour
 	passTests        = 50
 	passLiveSessions = 3
 	passKind         = "day_pass"
@@ -72,7 +72,7 @@ func passWindow(a account, now time.Time) (start, until int64) {
 // receivePassCheckout starts a Stripe Checkout for one day pass. Someone
 // signed out needs no account: they get a new pass key, which the page keeps
 // and the pass is recorded under (passHolder). A pass key already held buys
-// another 24 hours on the same key.
+// another 48 hours on the same key.
 //
 // With ?ui=embedded the answer is a client secret for the payment pop-up on
 // the site (frontend/src/pay-dialog.tsx); otherwise it's Stripe's page.
@@ -118,8 +118,8 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 				Currency:   stripe.String(string(stripe.CurrencyUSD)),
 				UnitAmount: stripe.Int64(passPriceCents),
 				ProductData: &stripe.CheckoutSessionCreateLineItemPriceDataProductDataParams{
-					Name:        stripe.String("TestGlobally 24-hour pass"),
-					Description: stripe.String("Every country, video and live browsing for 24 hours. Up to 50 tests. One payment, nothing renews."),
+					Name:        stripe.String("TestGlobally 48-hour pass"),
+					Description: stripe.String("Every country, video and live browsing for 48 hours. Up to 50 tests. One payment, nothing renews."),
 				},
 			},
 			Quantity: stripe.Int64(1),
@@ -129,6 +129,7 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		PaymentMethodTypes: []*string{stripe.String("card")},
 		ClientReferenceID:  stripe.String(userID),
 		Metadata:           map[string]string{"kind": passKind, "userId": userID},
+		BrandingSettings:   checkoutBranding(),
 	}
 	setPassCheckoutUI(params, site, r.URL.Query().Get("ui") == "embedded")
 	if a.StripeCustomerID != "" {
@@ -149,6 +150,20 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		response["passKey"] = passKey
 	}
 	writeJSON(w, response)
+}
+
+// checkoutBranding makes Stripe's payment form look like the site: its name,
+// icon and button colour instead of Stripe's defaults. The icon is always the
+// live site's, since Stripe has to be able to fetch it.
+func checkoutBranding() *stripe.CheckoutSessionCreateBrandingSettingsParams {
+	return &stripe.CheckoutSessionCreateBrandingSettingsParams{
+		DisplayName: stripe.String("TestGlobally"),
+		ButtonColor: stripe.String("#d03011"),
+		Icon: &stripe.CheckoutSessionCreateBrandingSettingsIconParams{
+			Type: stripe.String("url"),
+			URL:  stripe.String("https://testglobally.com/apple-touch-icon.png"),
+		},
+	}
 }
 
 // setPassCheckoutUI says where the payment happens and where it leads. Stripe

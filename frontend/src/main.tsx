@@ -166,7 +166,7 @@ const freeTryCovers = (regions: string[], freeTry: boolean) =>
 // so the card offers Pro instead.
 const isDailyLimitMessage = (message: string) => message.includes("today's free tests");
 // The backend's refusal of a country that needs the day pass.
-const isPassNeededMessage = (message: string) => message.includes('24-hour pass');
+const isPassNeededMessage = (message: string) => /\d+-hour pass/.test(message);
 // The countries a first visit starts with: the free ones, so the first test
 // works without an account.
 const STARTING_COUNTRIES = ['us'];
@@ -749,7 +749,7 @@ function CountryPicker({
                       return (
                         <label
                           key={region.value}
-                          title={badge === 'locked' ? 'Open all countries: $1.99 for 24 hours' : undefined}
+                          title={badge === 'locked' ? 'Open all countries: $1.99 for 48 hours' : undefined}
                           onMouseEnter={() => setPreview(region.value)}
                           onMouseLeave={() => setPreview(undefined)}
                           onFocus={() => setPreview(region.value)}
@@ -799,7 +799,7 @@ function CountryPicker({
             <p className="picker-pass-line">
               {offerOneFree ? 'Pick 1 more country free. ' : ''}All {available.length} countries:{' '}
               <a href="/pricing?buy=pass">
-                <strong>$1.99 for 24 hours</strong>
+                <strong>$1.99 for 48 hours</strong>
               </a>
             </p>
           )}
@@ -872,7 +872,7 @@ function ProToggle({
     <span ref={wrapRef} className="video-toggle-wrap">
       <label
         data-tour={tour}
-        title={isPro ? title : `${label} comes with the $1.99 day pass`}
+        title={isPro ? title : `${label} comes with the 48-hour pass, $1.99`}
         className={`country-chip box-chip cursor-pointer ${isPro && checked ? 'is-checked' : ''}`}
       >
         <input
@@ -899,9 +899,9 @@ function ProToggle({
         )}
       </label>
       {offerOpen && !isPro && (
-        <span role="dialog" aria-label={`${label} comes with the day pass`} className="video-offer picker-upsell">
+        <span role="dialog" aria-label={`${label} comes with the 48-hour pass`} className="video-offer picker-upsell">
           <span className="video-offer-text">{offer}</span>
-          <PassCta label="Get the day pass, $1.99" />
+          <PassCta label="Get the 48-hour pass, $1.99" />
         </span>
       )}
     </span>
@@ -920,7 +920,7 @@ function VideoToggle({ recordVideo, onChange }: { recordVideo: boolean; onChange
       label="Video"
       hint="+10 s"
       title="Also record a video of the whole page scrolling. About 10 s longer."
-      offer="A video of the whole page scrolling, from any country. It comes with the 24-hour pass, along with every country and the live browser. Your US screenshots stay free."
+      offer="A video of the whole page scrolling, from any country. It comes with the 48-hour pass, along with every country and the live browser. Your US screenshots stay free."
     />
   );
 }
@@ -944,7 +944,7 @@ function LiveToggle({ goLive, onChange }: { goLive: boolean; onChange: (goLive: 
       label="Live"
       hint="5 min"
       title="Also open your site live in the first country you picked: click, scroll and type in a real browser there for 5 minutes. It starts with the test."
-      offer="Click, scroll and type on your site in a real browser in the country, live for 5 minutes. The 24-hour pass includes 3 live sessions, plus every country and scroll videos."
+      offer="Click, scroll and type on your site in a real browser in the country, live for 5 minutes. The 48-hour pass includes 3 live sessions, plus every country and scroll videos."
     />
   );
 }
@@ -1849,7 +1849,7 @@ function App() {
           {linkedPro.length > 0 && (
             <div role="status" className="picker-upsell linked-pro">
               <p>
-                <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? 'needs' : 'need'} the 24-hour pass:
+                <strong>{joinNames(linkedProNames)}</strong> {linkedPro.length === 1 ? 'needs' : 'need'} the 48-hour pass:
                 every country for $1.99, paid once.
                 {freeNames.length > 0 && <> {joinNames(freeNames).replace(/^the/, 'The')} {freeNames.length === 1 ? 'is' : 'are'} free.</>}
               </p>
@@ -1883,7 +1883,7 @@ function App() {
                 : !welcomeReady
                 ? 'Thanks! Confirming your payment…'
                 : welcome === 'pass'
-                  ? 'Your 24-hour pass is on: every country, video and live browsing.'
+                  ? 'Your 48-hour pass is on: every country, video and live browsing.'
                   : "You're on Pro: every country, video and live browsing."}{' '}
               {welcomeReady && !welcomeSlow && (testedUrl ? 'Your test is running below.' : 'Pick any countries and test.')}
               {welcome === 'pass' && welcomeReady && signedIn === false && <PassLinkNote />}
@@ -1894,7 +1894,7 @@ function App() {
               {freeTry ? 'The US is free, and so is one more country of your choice.' : 'The US is free.'}{' '}
               Every country, scroll videos and the live browser:{' '}
               <a href="/pricing?buy=pass">
-                <strong>$1.99 for 24 hours</strong>
+                <strong>$1.99 for 48 hours</strong>
               </a>
               , paid once, no subscription.
             </p>
@@ -2055,7 +2055,7 @@ function App() {
             </button>
             {exampleLocked.length > 0 && (
               <p className="text-xs text-slate-600">
-                To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">all countries for a day at $1.99</a>.
+                To see {exampleLocked} for your own site: <a href="/pricing?buy=pass">all countries for 48 hours at $1.99</a>.
               </p>
             )}
           </div>
@@ -2392,7 +2392,7 @@ function NextCountries({
     <div role="note" className="after-trial">
       <p>
         Visitors in <strong>{names}</strong> may see {site} in another language, with other prices or a different
-        cookie banner. See it from every country for 24 hours, with scroll videos and the live browser: $1.99, paid once, no subscription.
+        cookie banner. See it from every country for 48 hours, with scroll videos and the live browser: $1.99, paid once, no subscription.
       </p>
       <div className="flex flex-wrap gap-2">
         {freeCountry && (
@@ -2413,7 +2413,7 @@ function DailyLimitOffer() {
     <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
       <p className="text-sm font-semibold text-slate-900">You've used today's free tests</p>
       <p className="text-xs text-slate-600">
-        They come back tomorrow. Keep testing now: every country, scroll videos and the live browser for 24 hours, $1.99, paid once.
+        They come back tomorrow. Keep testing now: every country, scroll videos and the live browser for 48 hours, $1.99, paid once.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <PassCta label="Keep testing, $1.99" />
@@ -2486,12 +2486,12 @@ function playMuted(element: HTMLVideoElement | null) {
 // Marks a Pro feature in the test box; read out as "Pro".
 function LockIcon() {
   return (
-    <span className="pro-lock" title="Comes with the $1.99 day pass">
+    <span className="pro-lock" title="Comes with the 48-hour pass, $1.99">
       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <rect x="5" y="11" width="14" height="10" rx="2" />
         <path d="M8 11V8a4 4 0 0 1 8 0v3" />
       </svg>
-      <span className="sr-only">$1.99 day pass</span>
+      <span className="sr-only">48-hour pass, $1.99</span>
     </span>
   );
 }

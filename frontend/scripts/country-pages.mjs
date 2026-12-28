@@ -582,13 +582,13 @@ function countryPage(c) {
   const path = `/test-website-from/${c.slug}`;
   const appLink = `/?countries=${c.value}`;
   const plan = c.pro
-    ? `Your first test from ${c.short} is free, with no sign-up. After that, testing from ${c.short} takes a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid once, no subscription. It opens every country for a day, up to 50 tests, with a scrolling video of the whole page. The US stays free.`
+    ? `Your first test from ${c.short} is free, with no sign-up. After that, testing from ${c.short} takes a <a href="/pricing?buy=pass">48-hour pass</a>: $1.99, paid once, no subscription. It opens every country for 48 hours, up to 50 tests, with a scrolling video of the whole page. The US stays free.`
     : `Testing from ${c.short} is free: no sign-up and no card, up to 12 tests a day.`;
   const faqs = [
     [
       `Is it free to test my website from ${c.short}?`,
       c.pro
-        ? `Your first test from ${c.short} is free, with no sign-up. After that it takes a 24-hour pass: $1.99, paid once with no subscription, for every country and up to 50 tests. The US stays free, up to 12 tests a day.`
+        ? `Your first test from ${c.short} is free, with no sign-up. After that it takes a 48-hour pass: $1.99, paid once with no subscription, for every country and up to 50 tests. The US stays free, up to 12 tests a day.`
         : `Yes. ${c.title} is one of the free countries. You can run up to 12 tests a day without an account.`,
     ],
     [
@@ -601,7 +601,7 @@ function countryPage(c) {
     ],
     [
       `Can I click around my site from ${c.short}?`,
-      `Yes, with the $1.99 day pass. The live browser opens your site in ${c.city} and you click, scroll and type in it for 5 minutes, as a visitor in ${c.name} would. The pass includes 3 live sessions; Pro includes 12 a month.`,
+      `Yes, with the 48-hour pass, $1.99. The live browser opens your site in ${c.city} and you click, scroll and type in it for 5 minutes, as a visitor in ${c.name} would. The pass includes 3 live sessions; Pro includes 12 a month.`,
     ],
     [
       `Is this a VPN?`,
@@ -632,7 +632,7 @@ function countryPage(c) {
     ['Window', 'Desktop, 1280 × 720 pixels'],
     ['Language it asks for', `${browserLanguage(c.value)} (${BROWSER_LOCALES[c.value]})`],
     ['Time zone', `${TIME_ZONES[c.value].replace(/_/g, ' ')} (${utcOffset(TIME_ZONES[c.value])} in January)`],
-    ['Price', c.pro ? 'First test free, then $1.99 for 24 hours, every country, paid once' : 'Free, up to 12 tests a day, no sign-up'],
+    ['Price', c.pro ? 'First test free, then $1.99 for 48 hours, every country, paid once' : 'Free, up to 12 tests a day, no sign-up'],
   ];
   const others = COUNTRIES.filter((o) => o.slug !== c.slug)
     .map((o) => `<a href="/test-website-from/${o.slug}">${cap(o.title)}</a>`)
@@ -756,7 +756,7 @@ function hubPage() {
   };
   const items = COUNTRIES.map(
     (c) =>
-      `          <li><a href="/test-website-from/${c.slug}"><strong>${cap(c.name)}</strong></a>: a real browser in ${c.city}. ${c.pro ? '$1.99 day pass.' : 'Free.'}</li>`,
+      `          <li><a href="/test-website-from/${c.slug}"><strong>${cap(c.name)}</strong></a>: a real browser in ${c.city}. ${c.pro ? '$1.99 for 48 hours.' : 'Free.'}</li>`,
   ).join('\n');
   return `${head({ title, description, path, jsonLd })}
   <body>
@@ -778,7 +778,7 @@ ${items}
         </ul>
         <p>
           The US is free, up to 12 tests a day with no sign-up, and so is your first test from any other
-          country. After that, the others take a <a href="/pricing?buy=pass">24-hour pass</a>: $1.99, paid
+          country. After that, the others take a <a href="/pricing?buy=pass">48-hour pass</a>: $1.99, paid
           once, for every country, a scrolling video of the page and up to 50 tests.
         </p>
 

@@ -34,15 +34,15 @@ func TestPassWindow(t *testing.T) {
 	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
 
 	start, until := passWindow(account{}, now)
-	if start != now.Unix() || until != now.Add(24*time.Hour).Unix() {
-		t.Errorf("first pass: got %d-%d, want 24 hours from now", start, until)
+	if start != now.Unix() || until != now.Add(48*time.Hour).Unix() {
+		t.Errorf("first pass: got %d-%d, want 48 hours from now", start, until)
 	}
 
 	// Bought with 5 hours left: those 5 hours are kept.
-	running := account{PassStart: now.Add(-19 * time.Hour).Unix(), PassUntil: now.Add(5 * time.Hour).Unix()}
+	running := account{PassStart: now.Add(-43 * time.Hour).Unix(), PassUntil: now.Add(5 * time.Hour).Unix()}
 	start, until = passWindow(running, now)
-	if start != now.Unix() || until != now.Add(29*time.Hour).Unix() {
-		t.Errorf("second pass: got %d-%d, want now to 29 hours from now", start, until)
+	if start != now.Unix() || until != now.Add(53*time.Hour).Unix() {
+		t.Errorf("second pass: got %d-%d, want now to 53 hours from now", start, until)
 	}
 }
 

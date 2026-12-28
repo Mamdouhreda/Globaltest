@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"image"
 	"image/png"
 	"strings"
 )
@@ -151,7 +152,11 @@ func looksBlank(screenshot []byte) bool {
 	if err != nil {
 		return false
 	}
-	b := img.Bounds()
+	return oneColourShare(img, img.Bounds()) >= blankShare
+}
+
+// oneColourShare is how much of b, a part of img, is its commonest colour.
+func oneColourShare(img image.Image, b image.Rectangle) float64 {
 	counts := map[[3]uint8]int{}
 	total := 0
 	for y := b.Min.Y; y < b.Max.Y; y += 4 {
@@ -164,11 +169,11 @@ func looksBlank(screenshot []byte) bool {
 		}
 	}
 	if total == 0 {
-		return false
+		return 0
 	}
 	most := 0
 	for _, n := range counts {
 		most = max(most, n)
 	}
-	return float64(most) >= blankShare*float64(total)
+	return float64(most) / float64(total)
 }
