@@ -3209,4 +3209,190 @@ html.is-paying * {
   cursor: progress !important;
 }
 
-
+/* Paying for the day pass over the page (pay-dialog.tsx). */
+html.is-pay-open {
+  overflow: hidden;
+}
+.pay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgb(15 23 42 / 0.6);
+  animation: pay-fade 160ms ease-out;
+}
+.pay-dialog {
+  position: relative;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  width: min(900px, 100%);
+  margin: auto;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 64px rgb(15 23 42 / 0.35);
+}
+@keyframes pay-fade {
+  from {
+    opacity: 0;
+  }
+}
+.pay-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+.pay-close:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.pay-summary {
+  padding: 32px 28px;
+  background: #fff8f6;
+  color: #3a1408;
+}
+.pay-eyebrow {
+  color: #b42a0e;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pay-summary h2 {
+  margin-top: 4px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.pay-price {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.pay-price strong {
+  margin-right: 4px;
+  font-size: 28px;
+  font-weight: 800;
+}
+.pay-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 20px;
+}
+.pay-flags svg {
+  width: 25px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(15 23 42 / 0.1);
+}
+.pay-summary ul {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+  font-size: 14px;
+}
+.pay-summary li {
+  display: flex;
+  gap: 8px;
+}
+.pay-summary li svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #15803d;
+}
+.pay-small {
+  margin-top: 22px;
+  color: #7a4a3c;
+  font-size: 13px;
+}
+.pay-small a {
+  text-decoration: underline;
+}
+.pay-form {
+  position: relative;
+  min-height: 460px;
+  padding: 52px 12px 16px;
+}
+.pay-stripe {
+  position: relative;
+}
+.pay-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #475569;
+  font-size: 14px;
+}
+.pay-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fbd0c6;
+  border-top-color: #d03011;
+  border-radius: 9999px;
+  animation: pay-spin 800ms linear infinite;
+}
+@keyframes pay-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.pay-error {
+  max-width: 320px;
+  margin: 80px auto 0;
+  text-align: center;
+}
+.pay-error button {
+  width: 100%;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .pay-backdrop {
+    padding: 0;
+  }
+  .pay-dialog {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 100%;
+    border-radius: 0;
+  }
+  .pay-summary {
+    padding: 20px 20px 16px;
+  }
+  .pay-summary h2 {
+    font-size: 22px;
+  }
+  .pay-price {
+    margin-top: 6px;
+  }
+  .pay-flags {
+    gap: 5px;
+    margin-top: 12px;
+  }
+  .pay-flags svg {
+    width: 20px;
+  }
+  /* The form should be in view straight away on a phone. */
+  .pay-summary ul,
+  .pay-small {
+    display: none;
+  }
+  .pay-form {
+    padding: 12px 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pay-backdrop {
+    animation: none;
+  }
+}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { SignInButton, useAuth, useUser } from '@clerk/react';
-import { API_URL, AccountButton, AccountProvider, authHeaders, goToBilling } from './account';
+import { API_URL, AccountButton, AccountProvider, authHeaders, goToBilling, startPass } from './account';
 import { SiteHeader } from './site-header';
 import './styles.css';
 
@@ -104,7 +104,7 @@ function Account() {
     }
   };
 
-  const billing = async (kind: 'checkout' | 'portal' | 'pass') => {
+  const billing = async (kind: 'checkout' | 'portal') => {
     setBusy('billing');
     setActionError('');
     try {
@@ -170,7 +170,7 @@ function Account() {
         <button type="button" onClick={() => billing('checkout')} disabled={busy !== ''} className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70">
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro, $9/month: 1,000 tests'}
         </button>
-        <button type="button" onClick={() => billing('pass')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
+        <button type="button" onClick={startPass} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
           Add 24 hours, $1.99
         </button>
         {actionError && <ErrorText>{actionError}</ErrorText>}
@@ -191,7 +191,7 @@ function Account() {
         <button type="button" onClick={() => billing('checkout')} disabled={busy !== ''} className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70">
           {busy === 'billing' ? 'Opening Stripe…' : 'Get Pro'}
         </button>
-        <button type="button" onClick={() => billing('pass')} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
+        <button type="button" onClick={startPass} disabled={busy !== ''} className="plan-cta w-full cursor-pointer disabled:opacity-70">
           Or 24 hours for $1.99, no subscription
         </button>
         {details.hasBilling && (

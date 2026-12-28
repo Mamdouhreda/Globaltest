@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stripe/stripe-go/v84"
 )
 
 func TestHasPass(t *testing.T) {
@@ -115,5 +117,22 @@ func TestPassKeyIsNotASignIn(t *testing.T) {
 	r.Header.Set("Authorization", "Guest nope")
 	if _, err := passHolder(r); err == nil || errors.Is(err, errSignedOut) {
 		t.Errorf("a malformed key should be an error, not signed out: %v", err)
+	}
+}
+
+func TestPassCheckoutUI(t *testing.T) {
+	embedded := &stripe.CheckoutSessionCreateParams{}
+	setPassCheckoutUI(embedded, "https://x.test", true)
+	if embedded.UIMode == nil || *embedded.UIMode != "embedded" || embedded.ReturnURL == nil || *embedded.ReturnURL != "https://x.test/?pass=welcome" {
+		t.Errorf("embedded checkout has the wrong mode or return URL: %+v", embedded)
+	}
+	if embedded.SuccessURL != nil || embedded.CancelURL != nil {
+		t.Error("embedded checkout can't have success or cancel URLs")
+	}
+
+	hosted := &stripe.CheckoutSessionCreateParams{}
+	setPassCheckoutUI(hosted, "https://x.test", false)
+	if hosted.UIMode != nil || hosted.ReturnURL != nil || hosted.SuccessURL == nil || hosted.CancelURL == nil {
+		t.Errorf("hosted checkout has the wrong URLs: %+v", hosted)
 	}
 }

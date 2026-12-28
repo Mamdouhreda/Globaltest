@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
-import { AccountButton, AccountProvider, countEvent, goToBilling, passTimeLeft, takePassError, usePass, usePlan } from './account';
+import { AccountButton, AccountProvider, countEvent, goToBilling, passTimeLeft, startPass, takePassError, usePass, usePlan } from './account';
 import msnUs from './assets/example-msn-us.png';
 import msnBrazil from './assets/example-msn-brazil.png';
 import msnGermany from './assets/example-msn-germany.png';
@@ -156,26 +156,14 @@ function ProButton() {
   );
 }
 
-// The 24-hour pass button: straight to Stripe, with no account needed (a
+// The 24-hour pass button: opens the payment pop-up, with no account needed (a
 // pass bought signed out goes on a pass key kept in this browser). Opening
 // /pricing?buy=pass only brings the button into view: paying takes a click.
 function PassButton() {
   const { isLoaded } = useAuth();
   const plan = usePlan();
   const pass = usePass();
-  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-
-  const buy = React.useCallback(async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await goToBilling('pass');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
-    }
-  }, []);
 
   // Arrived with ?buy=pass: show the pass, and why checkout failed if it did.
   React.useEffect(() => {
@@ -189,13 +177,13 @@ function PassButton() {
   }, []);
 
   const onPro = plan === 'pro' && !pass;
-  const label = busy ? 'Opening Stripe…' : pass ? 'Add 24 hours, $1.99' : 'Get a pass, $1.99';
+  const label = pass ? 'Add 24 hours, $1.99' : 'Get a pass, $1.99';
   return (
     <>
       <button
         type="button"
-        onClick={() => buy()}
-        disabled={!isLoaded || plan === null || busy || onPro}
+        onClick={startPass}
+        disabled={!isLoaded || plan === null || onPro}
         className="plan-cta w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
       >
         {label}

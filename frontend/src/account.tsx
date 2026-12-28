@@ -8,6 +8,9 @@ import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth } 
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8080';
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+// Stripe's publishable key (pk_...), public by design. Without it the pass is
+// paid for on Stripe's page instead of in the pop-up.
+const STRIPE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 
 export type Plan = 'free' | 'pro';
 
@@ -110,6 +113,10 @@ let passKey = readPassKey();
 
 function savePassKey(key: string): void {
   passKey = key;
+  storePassKey(key);
+}
+
+function storePassKey(key: string): void {
   try {
     localStorage.setItem(PASS_KEY, key);
   } catch {
@@ -147,7 +154,8 @@ export function takePassError(): string {
 
 const isPricingPage = () => window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') === '/pricing';
 
-async function payForPass(): Promise<void> {
+// Stripe's own page, for when the payment pop-up can't be used.
+async function payOnStripePage(): Promise<void> {
   document.documentElement.classList.add('is-paying');
   try {
     await goToBilling('pass');
@@ -164,14 +172,40 @@ async function payForPass(): Promise<void> {
   }
 }
 
-// startPass buys the $1.99 day pass from wherever the visitor is: straight to
-// Stripe, signed in or not. Signed out, the pass goes on a pass key kept in
-// this browser, so there's no account to make first. No stop at the pricing
-// page on the way.
+// Starts a checkout for the pay pop-up and returns its client secret.
+async function createPassSession(): Promise<string> {
+  const { clientSecret, url, passKey: newKey } = await requestBilling('pass?ui=embedded');
+  // Only stored, not used by this page yet: until it's paid for, the visitor
+  // is still on the free plan here. The page they land on after paying reads it.
+  if (newKey && PASS_KEY_PATTERN.test(newKey)) storePassKey(newKey);
+  if (clientSecret) return clientSecret;
+  // A backend without the pop-up yet: its answer is Stripe's page.
+  if (url) window.location.assign(url);
+  return new Promise<string>(() => {});
+}
+
+async function payForPass(): Promise<void> {
+  if (!STRIPE_KEY) return payOnStripePage();
+  document.documentElement.classList.add('is-paying');
+  try {
+    const { openPayDialog } = await import('./pay-dialog');
+    openPayDialog({
+      publishableKey: STRIPE_KEY,
+      createSession: createPassSession,
+      onHosted: () => void payOnStripePage(),
+    });
+    document.documentElement.classList.remove('is-paying');
+  } catch {
+    await payOnStripePage();
+  }
+}
+
+// startPass buys the $1.99 day pass from wherever the visitor is, in a pop-up
+// over the page (pay-dialog.tsx), signed in or not. Signed out, the pass goes
+// on a pass key kept in this browser, so there's no account to make first.
 export function startPass(): void {
   void payForPass();
 }
-
 
 // A click on any link to the pass ("/pricing?buy=pass") buys it in place. Only
 // a click does: opening that address just shows the pass on the pricing page,
@@ -365,18 +399,31 @@ function GetProLink() {
   );
 }
 
-// Sends the visitor to Stripe: Checkout to start Pro, or the billing portal
-// to manage it. The backend picks the portal for someone already on Pro.
-export async function goToBilling(kind: 'checkout' | 'portal' | 'pass'): Promise<void> {
-  const response = await fetch(`${API_URL}/billing/${kind}`, { method: 'POST', headers: await authHeaders() });
+type BillingResponse = { url?: string; clientSecret?: string; passKey?: string };
+
+async function requestBilling(path: string): Promise<BillingResponse> {
+  let headers = await authHeaders();
+  if (!headers.Authorization && path.startsWith('pass')) {
+    // A key from a pop-up opened earlier, here or in another tab: buying on
+    // the same key means the one kept is always the one paid for.
+    const stored = readPassKey();
+    if (stored) headers = { Authorization: `Guest ${stored}` };
+  }
+  const response = await fetch(`${API_URL}/billing/${path}`, { method: 'POST', headers });
   if (!response.ok) {
     throw new Error((await response.text()).trim() || "Couldn't reach billing. Try again in a moment.");
   }
-  const { url, passKey: newKey } = (await response.json()) as { url: string; passKey?: string };
+  return (await response.json()) as BillingResponse;
+}
+
+// Sends the visitor to Stripe: Checkout to start Pro, or the billing portal
+// to manage it. The backend picks the portal for someone already on Pro.
+export async function goToBilling(kind: 'checkout' | 'portal' | 'pass'): Promise<void> {
+  const { url, passKey: newKey } = await requestBilling(kind);
   // A pass bought signed out goes on this key: keep it before leaving for
   // Stripe, so the pass is here when they come back.
   if (newKey && PASS_KEY_PATTERN.test(newKey)) savePassKey(newKey);
-  window.location.assign(url);
+  if (url) window.location.assign(url);
 }
 
 function CardIcon() {

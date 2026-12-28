@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@clerk/react": "^6.19.7",
+    "@stripe/stripe-js": "^8.11.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^5.0.0",
     "country-flag-icons": "^1.6.20",

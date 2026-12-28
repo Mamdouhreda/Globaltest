@@ -73,6 +73,9 @@ func passWindow(a account, now time.Time) (start, until int64) {
 // signed out needs no account: they get a new pass key, which the page keeps
 // and the pass is recorded under (passHolder). A pass key already held buys
 // another 24 hours on the same key.
+//
+// With ?ui=embedded the answer is a client secret for the payment pop-up on
+// the site (frontend/src/pay-dialog.tsx); otherwise it's Stripe's page.
 func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID, err := passHolder(r)
@@ -126,11 +129,8 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		PaymentMethodTypes: []*string{stripe.String("card")},
 		ClientReferenceID:  stripe.String(userID),
 		Metadata:           map[string]string{"kind": passKind, "userId": userID},
-		SuccessURL:         stripe.String(site + "/?pass=welcome"),
-		// Back to the test they were setting up, which offers the free
-		// countries or the pass again.
-		CancelURL: stripe.String(site + "/?pass=cancelled"),
 	}
+	setPassCheckoutUI(params, site, r.URL.Query().Get("ui") == "embedded")
 	if a.StripeCustomerID != "" {
 		params.Customer = stripe.String(a.StripeCustomerID)
 	}
@@ -142,10 +142,28 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	countEvent(ctx, statPassCheckoutStarted)
 	response := map[string]string{"url": session.URL}
+	if session.ClientSecret != "" {
+		response = map[string]string{"clientSecret": session.ClientSecret}
+	}
 	if passKey != "" {
 		response["passKey"] = passKey
 	}
 	writeJSON(w, response)
+}
+
+// setPassCheckoutUI says where the payment happens and where it leads. Stripe
+// refuses success and cancel URLs on an embedded checkout, and a return URL on
+// its own page.
+func setPassCheckoutUI(params *stripe.CheckoutSessionCreateParams, site string, embedded bool) {
+	if embedded {
+		params.UIMode = stripe.String(string(stripe.CheckoutSessionUIModeEmbedded))
+		params.ReturnURL = stripe.String(site + "/?pass=welcome")
+		return
+	}
+	params.SuccessURL = stripe.String(site + "/?pass=welcome")
+	// Back to the test they were setting up, which offers the free countries
+	// or the pass again.
+	params.CancelURL = stripe.String(site + "/?pass=cancelled")
 }
 
 // passPaid handles a completed day-pass Checkout from the webhook.
