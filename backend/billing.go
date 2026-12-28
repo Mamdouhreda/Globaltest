@@ -328,7 +328,7 @@ func receiveCheckout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "couldn't start checkout", http.StatusBadGateway)
 		return
 	}
-	countEvent(ctx, statCheckoutStarted)
+	countCheckout(r, statCheckoutStarted)
 	writeJSON(w, map[string]string{"url": session.URL})
 }
 

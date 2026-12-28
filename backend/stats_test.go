@@ -53,3 +53,19 @@ func TestCountEventGivesUpQuickly(t *testing.T) {
 		t.Errorf("countEvent took %v with DynamoDB unreachable, want about %v", took, statsTimeout)
 	}
 }
+
+// Only count=off, which the owner's browsers send, keeps a checkout uncounted.
+func TestCountingOff(t *testing.T) {
+	cases := map[string]bool{
+		"/billing/pass":                       false,
+		"/billing/pass?ui=embedded":           false,
+		"/billing/pass?count=on":              false,
+		"/billing/pass?count=off":             true,
+		"/billing/pass?ui=embedded&count=off": true,
+	}
+	for target, want := range cases {
+		if got := countingOff(httptest.NewRequest(http.MethodPost, target, nil)); got != want {
+			t.Errorf("countingOff(%s) = %t, want %t", target, got, want)
+		}
+	}
+}

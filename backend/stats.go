@@ -99,6 +99,21 @@ func countEvent(ctx context.Context, event string) {
 	}
 }
 
+// countingOff reports whether the browser asked not to be counted. The owner's
+// own devices do (countOff in frontend/src/account.tsx), so the totals show
+// visitors.
+func countingOff(r *http.Request) bool {
+	return r.URL.Query().Get("count") == "off"
+}
+
+// countCheckout counts a checkout being opened, unless countingOff. A payment
+// is always counted.
+func countCheckout(r *http.Request, event string) {
+	if !countingOff(r) {
+		countEvent(r.Context(), event)
+	}
+}
+
 // receiveEvent counts a click the browser reports, from browserStats. The
 // browser sends it with sendBeacon and never reads the answer, so this always
 // answers 204 and quietly ignores anything it doesn't know.

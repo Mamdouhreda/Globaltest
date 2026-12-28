@@ -57,12 +57,49 @@ export function useFreeTry(): boolean {
   return !used;
 }
 
+// The owner's own browsers can stay out of the daily counts of clicks and
+// checkouts: opening /?count=off once switches counting off in that browser,
+// and /?count=on switches it back. Nothing else about the site changes.
+const COUNT_OFF_KEY = 'countOff';
+
+function readCountOff(): boolean {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const choice = params.get('count');
+    if (choice === 'off' || choice === 'on') {
+      params.delete('count');
+      const rest = params.toString();
+      window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+      if (choice === 'off') localStorage.setItem(COUNT_OFF_KEY, '1');
+      else localStorage.removeItem(COUNT_OFF_KEY);
+      showCountNotice(choice === 'off');
+    }
+    return localStorage.getItem(COUNT_OFF_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+// Says the switch worked, for a few seconds.
+function showCountNotice(off: boolean): void {
+  const notice = document.createElement('p');
+  notice.setAttribute('role', 'status');
+  notice.textContent = off ? 'Clicks and checkouts from this browser are no longer counted.' : 'This browser is counted again.';
+  notice.style.cssText =
+    'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;width:max-content;max-width:90vw;margin:0;padding:12px 18px;border-radius:12px;background:#1c1917;color:#fff;font:600 14px/1.4 system-ui,sans-serif';
+  document.body.append(notice);
+  setTimeout(() => notice.remove(), 8000);
+}
+
+const countOff = readCountOff();
+
 // Adds one to today's count of a step on the way to Pro (backend/stats.go):
 // a bare total, nothing about who. sendBeacon goes out even as the page
 // navigates away, never holds the page up, and its failures are ignored, so
 // counting can't get in the way. text/plain keeps it a simple request, with
 // no CORS preflight.
 export function countEvent(name: 'pricing_click' | 'get_pro_click' | 'live_click'): void {
+  if (countOff) return;
   try {
     navigator.sendBeacon(`${API_URL}/event`, new Blob([JSON.stringify({ name })], { type: 'text/plain' }));
   } catch {
@@ -409,7 +446,8 @@ async function requestBilling(path: string): Promise<BillingResponse> {
     const stored = readPassKey();
     if (stored) headers = { Authorization: `Guest ${stored}` };
   }
-  const response = await fetch(`${API_URL}/billing/${path}`, { method: 'POST', headers });
+  const query = countOff ? `${path.includes('?') ? '&' : '?'}count=off` : '';
+  const response = await fetch(`${API_URL}/billing/${path}${query}`, { method: 'POST', headers });
   if (!response.ok) {
     throw new Error((await response.text()).trim() || "Couldn't reach billing. Try again in a moment.");
   }
