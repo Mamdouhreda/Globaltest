@@ -129,6 +129,9 @@ func TestPassCheckoutUI(t *testing.T) {
 	if embedded.SuccessURL != nil || embedded.CancelURL != nil {
 		t.Error("embedded checkout can't have success or cancel URLs")
 	}
+	if b := embedded.BrandingSettings; b == nil || b.Icon != nil || b.Logo != nil || b.DisplayName != nil {
+		t.Errorf("embedded checkout can't have an icon, logo or name: %+v", b)
+	}
 
 	hosted := &stripe.CheckoutSessionCreateParams{}
 	setPassCheckoutUI(hosted, "https://x.test", false)

@@ -317,7 +317,7 @@ func receiveCheckout(w http.ResponseWriter, r *http.Request) {
 		AllowPromotionCodes: stripe.Bool(true),
 		SuccessURL:          stripe.String(site + "/?pro=welcome"),
 		CancelURL:           stripe.String(site + "/pricing"),
-		BrandingSettings:    checkoutBranding(),
+		BrandingSettings:    checkoutBranding(false),
 	}
 	// Someone who had Pro before keeps their Stripe customer, card and invoices.
 	if a.StripeCustomerID != "" {

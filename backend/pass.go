@@ -129,13 +129,18 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		PaymentMethodTypes: []*string{stripe.String("card")},
 		ClientReferenceID:  stripe.String(userID),
 		Metadata:           map[string]string{"kind": passKind, "userId": userID},
-		BrandingSettings:   checkoutBranding(),
 	}
 	setPassCheckoutUI(params, site, r.URL.Query().Get("ui") == "embedded")
 	if a.StripeCustomerID != "" {
 		params.Customer = stripe.String(a.StripeCustomerID)
 	}
 	session, err := sc.V1CheckoutSessions.Create(ctx, params)
+	if err != nil {
+		// Looks must never cost a sale: try once more in Stripe's own.
+		log.Printf("pass checkout: trying without branding: %v", err)
+		params.BrandingSettings = nil
+		session, err = sc.V1CheckoutSessions.Create(ctx, params)
+	}
 	if err != nil {
 		log.Printf("pass checkout: %v", err)
 		http.Error(w, "couldn't start checkout", http.StatusBadGateway)
@@ -152,24 +157,27 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, response)
 }
 
-// checkoutBranding makes Stripe's payment form look like the site: its name,
-// icon and button colour instead of Stripe's defaults. The icon is always the
-// live site's, since Stripe has to be able to fetch it.
-func checkoutBranding() *stripe.CheckoutSessionCreateBrandingSettingsParams {
-	return &stripe.CheckoutSessionCreateBrandingSettingsParams{
-		DisplayName: stripe.String("TestGlobally"),
-		ButtonColor: stripe.String("#d03011"),
-		Icon: &stripe.CheckoutSessionCreateBrandingSettingsIconParams{
+// checkoutBranding makes Stripe's payment form look like the site: its button
+// colour, and on Stripe's own page its name and icon too. Stripe refuses those
+// two on an embedded checkout, where the site is around the form anyway. The
+// icon is always the live site's, since Stripe has to be able to fetch it.
+func checkoutBranding(embedded bool) *stripe.CheckoutSessionCreateBrandingSettingsParams {
+	branding := &stripe.CheckoutSessionCreateBrandingSettingsParams{ButtonColor: stripe.String("#d03011")}
+	if !embedded {
+		branding.DisplayName = stripe.String("TestGlobally")
+		branding.Icon = &stripe.CheckoutSessionCreateBrandingSettingsIconParams{
 			Type: stripe.String("url"),
 			URL:  stripe.String("https://testglobally.com/apple-touch-icon.png"),
-		},
+		}
 	}
+	return branding
 }
 
 // setPassCheckoutUI says where the payment happens and where it leads. Stripe
 // refuses success and cancel URLs on an embedded checkout, and a return URL on
 // its own page.
 func setPassCheckoutUI(params *stripe.CheckoutSessionCreateParams, site string, embedded bool) {
+	params.BrandingSettings = checkoutBranding(embedded)
 	if embedded {
 		params.UIMode = stripe.String(string(stripe.CheckoutSessionUIModeEmbedded))
 		params.ReturnURL = stripe.String(site + "/?pass=welcome")
