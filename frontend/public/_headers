@@ -1,8 +1,12 @@
 # Cloudflare reads this at deploy time.
 
-# Vite puts a content hash in these names, so they never change.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Checked with the server on each use (a quick 304 when unchanged). These
+# names carry a content hash, but don't cache them for long: Cloudflare puts
+# this header on "not found" answers too, and a visitor who arrived in the
+# middle of a deploy then kept a missing script, and a page without its
+# buttons, for a year (28 Dec 2026).
+/static/*
+  Cache-Control: public, max-age=0, must-revalidate
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains

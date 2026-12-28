@@ -24,6 +24,20 @@ const webAnalytics: Plugin = {
   ],
 };
 
+// A page opened in the middle of a deploy can ask for a script that isn't
+// there yet, and would then stay without its buttons. Load it once more.
+const reloadOnMissingFile: Plugin = {
+  name: 'reload-on-missing-file',
+  apply: 'build',
+  transformIndexHtml: () => [
+    {
+      tag: 'script',
+      children: `addEventListener('error',function(e){var t=e.target,u=t&&(t.src||t.href);if(!u||u.indexOf(location.origin+'/static/')!==0)return;try{var k='reloadedAt';if(Date.now()-sessionStorage.getItem(k)<60000)return;sessionStorage.setItem(k,Date.now())}catch(x){return}setTimeout(function(){location.reload()},1500)},true)`,
+      injectTo: 'head-prepend',
+    },
+  ],
+};
+
 // The country landing pages, written by scripts/country-pages.mjs.
 const countryPages = Object.fromEntries(
   readdirSync(resolve(__dirname, 'test-website-from'))
@@ -34,8 +48,11 @@ const countryPages = Object.fromEntries(
 // Every page needs listing here, or vite build leaves it out of dist/ and it
 // 404s in production even though it works in npm run dev.
 export default defineConfig({
-  plugins: [react(), tailwindcss(), webAnalytics],
+  plugins: [react(), tailwindcss(), webAnalytics, reloadOnMissingFile],
   build: {
+    // Not the default "assets": some browsers kept year-long "not found"
+    // answers for addresses under it (public/_headers).
+    assetsDir: 'static',
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),

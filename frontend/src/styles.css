@@ -2677,7 +2677,7 @@
   .compare .is-popular {
     background: #fff3f0;
   }
-  /* Phones: all three columns fit, so Pro is never off the side */
+  /* Phones: all four columns fit, so Pro is never off the side */
   @media (max-width: 639px) {
     .compare table {
       min-width: 0;
@@ -2685,11 +2685,11 @@
     }
     .compare th,
     .compare td {
-      padding: 10px 8px;
+      padding: 10px 6px;
     }
     .compare tbody th {
-      width: 40%;
-      padding-left: 14px;
+      width: 28%;
+      padding-left: 12px;
     }
     .compare thead th {
       font-size: 15px;
