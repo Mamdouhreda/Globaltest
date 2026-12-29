@@ -788,7 +788,7 @@ function CountryPicker({
           {plan === 'free' && lockedPick ? (
             <div role="status" className="picker-unlock">
               <p>
-                <LockIcon /> <strong>{lockedPick.label}</strong> is locked. Open all {available.length} countries for 24
+                <LockIcon /> <strong>{lockedPick.label}</strong> is locked. Open all {available.length} countries for 48
                 hours, with scroll videos and the live browser: $1.99, paid once.
               </p>
               <button type="button" onClick={() => onUnlock(lockedPick.value)} className="picker-upsell-cta">
@@ -1694,9 +1694,22 @@ function App() {
     signedIn !== null &&
     loaded > 0 &&
     resultRegions.every((region) => !isProCountry(region.value));
-  function tryMoreCountries() {
+  // After the free try showed the site from another country: the moment to
+  // offer the rest, with a locked country or two beside the result.
+  const seenPro = resultRegions.filter((region) => {
+    const result = results[region.value];
+    return isProCountry(region.value) && result.state === 'ok' && !result.blocked;
+  });
+  const offerRest = allFinished && plan === 'free' && signedIn !== null && seenPro.length > 0;
+  const nextLocked = NEXT_COUNTRIES.filter((value) => !(value in results));
+  // Enough locked cards to fill the row.
+  const lockedCards = offerRest
+    ? COUNTRIES.filter((region) => nextLocked.slice(0, resultRegions.length % 2 === 1 ? 1 : 2).includes(region.value))
+    : [];
+  const lockedCount = COUNTRIES.filter((region) => !region.soon && isProCountry(region.value) && !(region.value in results)).length;
+  function tryMoreCountries(more: string[]) {
     if (isSubmitting) return;
-    const regions = [...resultRegions.map((region) => region.value), ...NEXT_COUNTRIES];
+    const regions = [...resultRegions.map((region) => region.value), ...more];
     setSelected(regions);
     // They need the day pass: buy it, and this test runs once it's on.
     rememberCheckoutTest(testedUrl, regions);
@@ -1991,12 +2004,27 @@ function App() {
                 onZoom={(shot, view) => zoom(resultShots, shot, view, testedUrl)}
               />
             ))}
+            {lockedCards.map((region) => (
+              <LockedCard key={region.value} region={region} site={hostName(testedUrl)} onUnlock={() => tryMoreCountries([region.value])} />
+            ))}
           </div>
+          {offerRest && (
+            <div role="note" className="after-trial">
+              <p>
+                <strong>You've seen {hostName(testedUrl)} from {joinNames(seenPro.map((region) => region.label))}.</strong> Compare it
+                with the {lockedCount} countries still locked: language, prices, cookie banner and load time. $1.99 for 48 hours, paid
+                once, full refund within 7 days.
+              </p>
+              <button type="button" onClick={() => tryMoreCountries(nextLocked)} className="picker-upsell-cta">
+                See the other {lockedCount} countries, $1.99
+              </button>
+            </div>
+          )}
           {offerMoreCountries && (
             <NextCountries
               site={hostName(testedUrl)}
               countries={NEXT_COUNTRIES.map(labelOf)}
-              onTry={tryMoreCountries}
+              onTry={() => tryMoreCountries(NEXT_COUNTRIES)}
               freeCountry={freeTry ? labelOf(NEXT_COUNTRIES[0]) : undefined}
               onTryFree={() => {
                 if (isSubmitting) return;
@@ -2368,6 +2396,29 @@ function PassLinkNote() {
         {copied ? 'Pass link copied' : 'Copy pass link'}
       </button>
     </span>
+  );
+}
+
+// LockedCard stands beside the results once the free try is used: a country
+// they haven't seen. It shows only the flag and a lock, never a made-up page.
+function LockedCard({ region, site, onUnlock }: { region: Region; site: string; onUnlock: () => void }) {
+  return (
+    <article className="glass-card locked-card overflow-hidden rounded-2xl">
+      <header className="flex items-center gap-x-2 px-3 py-2">
+        <span aria-hidden>{region.flag}</span>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{region.label}</h3>
+        <span className="status bg-slate-100 text-slate-700">Locked</span>
+      </header>
+      <div className="result-body flex flex-col items-center justify-center gap-3 px-4 py-3 text-center">
+        <LockIcon />
+        <p className="text-sm font-medium text-slate-800">
+          What do visitors in {region.label} see on {site}?
+        </p>
+        <button type="button" onClick={onUnlock} className="picker-upsell-cta">
+          Unlock every country, $1.99
+        </button>
+      </div>
+    </article>
   );
 }
 

@@ -45,8 +45,9 @@ const PLANS: Plan[] = [
     tagline: 'Check, fix and check again. Pay once.',
     monthly: 1.99,
     per: 'once',
-    note: 'No subscription. Full refund within 7 days',
+    note: 'Full refund within 7 days',
     cta: 'Get a pass',
+    popular: true,
     features: [
       'Every country, for 48 hours',
       '50 tests (1 test = 1 country)',
@@ -61,7 +62,6 @@ const PLANS: Plan[] = [
     monthly: 9,
     note: 'Founding price, yours for as long as you stay',
     cta: 'Get Pro',
-    popular: true,
     features: [
       'Every country we run, and each new one we add',
       '1,000 tests a month (1 test = 1 country)',
@@ -135,7 +135,7 @@ function ProButton() {
         type="button"
         onClick={onClick}
         disabled={!isLoaded || (isSignedIn && plan === null) || busy}
-        className="plan-cta is-primary w-full cursor-pointer disabled:cursor-wait disabled:opacity-70"
+        className="plan-cta w-full cursor-pointer disabled:cursor-wait disabled:opacity-70"
       >
         {label}
       </button>
@@ -184,7 +184,7 @@ function PassButton() {
         type="button"
         onClick={startPass}
         disabled={!isLoaded || plan === null || onPro}
-        className="plan-cta w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+        className="plan-cta is-primary w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
       >
         {label}
       </button>
@@ -207,7 +207,7 @@ function PassButton() {
 function PlanCard({ plan }: { plan: Plan }) {
   return (
     <article id={plan.per ? 'pass' : undefined} className={`plan-card ${plan.popular ? 'is-popular' : ''}`}>
-      {plan.popular && <p className="popular-badge">Founding price</p>}
+      {plan.popular && <p className="popular-badge">No subscription</p>}
       <h2 className="text-xl font-bold text-[#3a1408]">{plan.name}</h2>
       <p className="mt-1 text-sm text-slate-600">{plan.tagline}</p>
 
@@ -259,8 +259,8 @@ function ProExample() {
         One site, four countries, four different pages
       </h2>
       <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-700">
-        msn.com tested on 4 November 2026. Each country got its own language, news and load time. With Pro you see this
-        for your own site, from every country, whenever you like.
+        msn.com tested on 4 November 2026. Each country got its own language, news and load time. The 48-hour
+        pass shows you this for your own site, from every country.
       </p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {EXAMPLE.map((shot) => (
@@ -274,7 +274,7 @@ function ProExample() {
             <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
               <strong className="font-semibold text-[#3a1408]">{shot.country}</strong>
               <span className="text-slate-600">
-                {(shot.ms / 1000).toFixed(1)}s · {shot.free ? 'Free' : 'Pro'}
+                {(shot.ms / 1000).toFixed(1)}s · {shot.free ? 'Free' : 'With the pass'}
               </span>
             </figcaption>
           </figure>

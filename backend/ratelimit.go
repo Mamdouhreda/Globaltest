@@ -49,11 +49,13 @@ type dailyCounter struct {
 }
 
 // testGrant is what an allowed test took: refund gives it all back, for a
-// test that then fails to start, and freeTryKey names the free-try counter it
-// used, if any, so a test whose site fails can give the free try back.
+// test that then fails to start. A free test also names the counters it gets
+// back if the site then fails to load or blocks us (failedRefundKeys), and
+// whether it used the free try.
 type testGrant struct {
 	refund     func()
-	freeTryKey string
+	refundKeys []string
+	freeTry    bool
 }
 
 // freeTryLifetime is how long one address's free test from a paid country
@@ -247,18 +249,36 @@ func allowTest(w http.ResponseWriter, r *http.Request, token, region string, vid
 		taken = append(taken, counter)
 	}
 	grant = testGrant{refund: func() { refundCounters(client, table, taken) }}
-	if freeTry {
-		grant.freeTryKey = counters[0].key
+	if !pro {
+		grant.refundKeys = failedRefundKeys(counters)
+		grant.freeTry = freeTry
 	}
 	return grant, true
 }
 
-// A test that used the free try is remembered under its id for a couple of
-// days, so that if the site fails to load, the try is given back: a free try
-// should end with something to see.
-const freeTryTestLifetime = 48 * time.Hour
+// failedRefundKeys picks the counters a free test gives back when it showed
+// the visitor nothing: their free try and their daily tests. Not the global
+// counter, which caps the bill and a failed test still costs money, nor the
+// starts counter, which stops one address using up everyone's tests on a site
+// that always fails.
+func failedRefundKeys(counters []dailyCounter) []string {
+	var keys []string
+	for _, counter := range counters {
+		for _, prefix := range []string{"freetry#", "ip#", "net#"} {
+			if strings.HasPrefix(counter.key, prefix) {
+				keys = append(keys, counter.key)
+			}
+		}
+	}
+	return keys
+}
 
-func rememberFreeTryTest(ctx context.Context, testID, key string) {
+// What a free test took is remembered under its id for a couple of days, so
+// that if the site fails to load or blocks us, it's given back: a free test
+// should end with something to see.
+const freeTestLifetime = 48 * time.Hour
+
+func rememberFreeTest(ctx context.Context, testID string, keys []string) {
 	table := os.Getenv("RATE_LIMIT_TABLE")
 	client, err := dynamoClient(ctx)
 	if table == "" || err != nil {
@@ -267,20 +287,21 @@ func rememberFreeTryTest(ctx context.Context, testID, key string) {
 	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:        aws.String(table),
 		Key:              map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
-		UpdateExpression: aws.String("SET trialKey = :key, expiresAt = :expires"),
+		UpdateExpression: aws.String("SET refundKeys = :keys, expiresAt = :expires"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":key":     &types.AttributeValueMemberS{Value: key},
-			":expires": &types.AttributeValueMemberN{Value: strconv.FormatInt(time.Now().Add(freeTryTestLifetime).Unix(), 10)},
+			":keys":    &types.AttributeValueMemberSS{Value: keys},
+			":expires": &types.AttributeValueMemberN{Value: strconv.FormatInt(time.Now().Add(freeTestLifetime).Unix(), 10)},
 		},
 	})
 	if err != nil {
-		log.Printf("free try: remembering %s: %v", testID, err)
+		log.Printf("free test: remembering %s: %v", testID, err)
 	}
 }
 
-// refundFreeTryTest gives back the free try a failed test used, once: the
-// result is polled many times, and only the first poll's update matches.
-func refundFreeTryTest(ctx context.Context, testID string) {
+// refundFreeTest gives back what a failed or blocked free test took, once:
+// the result can be polled many times, and only the first poll's update
+// matches.
+func refundFreeTest(ctx context.Context, testID string) {
 	table := os.Getenv("RATE_LIMIT_TABLE")
 	client, err := dynamoClient(ctx)
 	if table == "" || err != nil {
@@ -290,25 +311,29 @@ func refundFreeTryTest(ctx context.Context, testID string) {
 		TableName:           aws.String(table),
 		Key:                 map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
 		UpdateExpression:    aws.String("SET refunded = :yes"),
-		ConditionExpression: aws.String("attribute_exists(trialKey) AND attribute_not_exists(refunded)"),
+		ConditionExpression: aws.String("attribute_exists(refundKeys) AND attribute_not_exists(refunded)"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":yes": &types.AttributeValueMemberBOOL{Value: true},
 		},
 		ReturnValues: types.ReturnValueAllNew,
 	})
 	if err != nil {
-		var notFreeTry *types.ConditionalCheckFailedException
-		if !errors.As(err, &notFreeTry) {
-			log.Printf("free try: refunding %s: %v", testID, err)
+		var notFree *types.ConditionalCheckFailedException
+		if !errors.As(err, &notFree) {
+			log.Printf("free test: refunding %s: %v", testID, err)
 		}
 		return
 	}
-	key, ok := out.Attributes["trialKey"].(*types.AttributeValueMemberS)
+	keys, ok := out.Attributes["refundKeys"].(*types.AttributeValueMemberSS)
 	if !ok {
 		return
 	}
-	refundCounters(client, table, []dailyCounter{{key: key.Value}})
-	log.Printf("free try: gave back %s after test %s failed", key.Value, testID)
+	var counters []dailyCounter
+	for _, key := range keys.Value {
+		counters = append(counters, dailyCounter{key: key})
+	}
+	refundCounters(client, table, counters)
+	log.Printf("free test: gave back test %s, which failed or was blocked", testID)
 }
 
 // clientIP parses the address API Gateway saw the connection come from. On
@@ -349,6 +374,11 @@ func limitFromEnv(name string) (int, error) {
 	return limit, nil
 }
 
+// startsPerTest is how many tests an address may start for each one its daily
+// limit allows. Failed and blocked tests are given back, so without a cap on
+// starts one address could spend the global limit on a site that never loads.
+const startsPerTest = 2
+
 // dailyCounters lists the counters a test takes from, in the order they're
 // checked. The shared global counter comes last so a request blocked by its
 // own limit doesn't use up the pool everyone else depends on.
@@ -366,6 +396,7 @@ func dailyCounters(ip netip.Addr, now time.Time, perIP, perRange, global int) []
 	return []dailyCounter{
 		{key: "ip#" + address.Masked().String() + "#" + day, limit: perIP, message: userLimitMessage},
 		{key: "net#" + network.Masked().String() + "#" + day, limit: perRange, message: userLimitMessage},
+		{key: "starts#" + address.Masked().String() + "#" + day, limit: startsPerTest * perIP, message: userLimitMessage},
 		{key: "global#" + day, limit: global, message: globalLimitMessage},
 	}
 }

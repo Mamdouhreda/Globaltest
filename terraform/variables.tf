@@ -5,9 +5,9 @@ variable "project_name" {
 }
 
 variable "rate_limit_per_ip" {
-  description = "Tests one IP address may start per day. Each country in a run is one test."
+  description = "Tests one IP address may start per day. Each country in a run is one test. The site promises this number: search the frontend for \"tests a day\"."
   type        = number
-  default     = 6
+  default     = 12
 }
 
 variable "rate_limit_per_range" {

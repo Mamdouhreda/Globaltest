@@ -37,10 +37,10 @@ func TestDailyCounters(t *testing.T) {
 
 	cases := []struct {
 		ip   string
-		want [3]string
+		want [4]string
 	}{
-		{"203.0.113.7", [3]string{"ip#203.0.113.7/32#2026-11-04", "net#203.0.113.0/24#2026-11-04", "global#2026-11-04"}},
-		{"2001:db8:1:2:3:4:5:6", [3]string{"ip#2001:db8:1:2::/64#2026-11-04", "net#2001:db8:1::/48#2026-11-04", "global#2026-11-04"}},
+		{"203.0.113.7", [4]string{"ip#203.0.113.7/32#2026-11-04", "net#203.0.113.0/24#2026-11-04", "starts#203.0.113.7/32#2026-11-04", "global#2026-11-04"}},
+		{"2001:db8:1:2:3:4:5:6", [4]string{"ip#2001:db8:1:2::/64#2026-11-04", "net#2001:db8:1::/48#2026-11-04", "starts#2001:db8:1:2::/64#2026-11-04", "global#2026-11-04"}},
 	}
 	for _, c := range cases {
 		counters := dailyCounters(netip.MustParseAddr(c.ip), now, 5, 20, 500)
@@ -49,9 +49,22 @@ func TestDailyCounters(t *testing.T) {
 				t.Errorf("%s: counter %d = %s, want %s", c.ip, i, counters[i].key, want)
 			}
 		}
-		if counters[0].limit != 5 || counters[1].limit != 20 || counters[2].limit != 500 {
+		if counters[0].limit != 5 || counters[1].limit != 20 || counters[2].limit != 10 || counters[3].limit != 500 {
 			t.Errorf("%s: limits in the wrong order: %+v", c.ip, counters)
 		}
+	}
+}
+
+// A failed free test gives back the visitor's own allowance, but not the
+// starts and global counters, which are what bound the cost.
+func TestFailedRefundKeys(t *testing.T) {
+	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
+	ip := netip.MustParseAddr("203.0.113.7")
+	counters := append([]dailyCounter{freeTryCounter(ip, now)}, dailyCounters(ip, now, 5, 20, 500)...)
+	got := strings.Join(failedRefundKeys(counters), " ")
+	want := "freetry#203.0.113.7/32 ip#203.0.113.7/32#2026-11-04 net#203.0.113.0/24#2026-11-04"
+	if got != want {
+		t.Errorf("failedRefundKeys = %s, want %s", got, want)
 	}
 }
 

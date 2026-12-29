@@ -701,6 +701,11 @@
     flex: 1 1 18rem;
     margin: 0;
   }
+  /* A country not seen yet, beside the results after the free try. */
+  .locked-card {
+    border: 1px dashed rgb(208 48 17 / 0.45);
+    background: #fff8f6;
+  }
   /* Under a result card whose page was the site's firewall, not the site. */
   .blocked-note {
     margin: 0;
