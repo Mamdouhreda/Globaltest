@@ -3,7 +3,8 @@ package main
 // Some pages finish loading while still covered by their own "loading"
 // screen: uat.technocratwatch.com from the US on 28 Dec gave its visitor a
 // screenshot of a spinner. Give such a cover a while to go away before the
-// screenshot.
+// screenshot. The same goes for a page that is only a logo while the app
+// behind it downloads (metrade.magnum.co.in from the US and UK on 29 Dec).
 
 import (
 	"bytes"
@@ -11,8 +12,10 @@ import (
 	"image"
 	"image/png"
 	"log"
+	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -20,6 +23,12 @@ const (
 	// loaderWait is how long a loading screen gets to clear. After that the
 	// page is taken as it is, since that's what a visitor there sees too.
 	loaderWait = 10 * time.Second
+	// logoWait is the same for a page that is only a logo so far, which can
+	// have several megabytes of app still to download: 10 to 25s for metrade.
+	logoWait = 30 * time.Second
+	// logoQuiet ends that wait early: with no download under way for this
+	// long, the logo is all there is.
+	logoQuiet = 8 * time.Second
 	// loaderSettle lets the page behind the cover finish fading in.
 	loaderSettle = time.Second
 	// videoNeeds is the time the scroll video and saving take, which waiting
@@ -82,41 +91,149 @@ func middleEmpty(screenshot []byte) bool {
 	return oneColourShare(img, image.Rect(b.Min.X+w/10, b.Min.Y+h/4, b.Max.X-w/10, b.Max.Y-h/10)) >= emptyShare
 }
 
-// waitForLoader waits up to loaderWait for a loading screen to clear, keeping
-// reserve of the time left for what comes after. It only ever delays the
-// screenshot: a page it can't read is taken as it is.
-func waitForLoader(ctx context.Context, reserve time.Duration) {
-	wait := loaderWait
-	if deadline, ok := ctx.Deadline(); ok {
-		wait = min(wait, time.Until(deadline)-reserve)
-	}
-	if wait <= 0 {
-		return
-	}
-	waitCtx, cancel := context.WithTimeout(ctx, wait)
-	defer cancel()
+// logoShare is how much of a screenshot must be one colour for a page without
+// text to count as only a logo. A login form leaves less than this.
+const logoShare = 0.975
 
-	covered := func() bool {
-		var loader, frame bool
-		if chromedp.Run(waitCtx, chromedp.Evaluate(loaderScript, &loader), chromedp.Evaluate(frameScript, &frame)) != nil {
-			return false
-		}
-		if loader || !frame {
-			return loader
-		}
-		var shot []byte
-		return chromedp.Run(waitCtx, chromedp.CaptureScreenshot(&shot)) == nil && middleEmpty(shot)
+// fewWordsScript reports whether the page has next to no text of its own. An
+// app that draws its text as a picture never has any, so the screenshot is
+// what tells its logo from its pages.
+const fewWordsScript = `(document.body?.innerText || '').trim().length <= 40`
+
+// onlyLogo reports whether a screenshot shows something small on an otherwise
+// empty page. One with nothing at all is left to the second try in retry.go.
+func onlyLogo(screenshot []byte) bool {
+	img, err := png.Decode(bytes.NewReader(screenshot))
+	if err != nil {
+		return false
 	}
-	if !covered() {
-		return
-	}
-	log.Printf("loading screen on the page, waiting up to %s for it to clear", wait)
-	for chromedp.Run(waitCtx, chromedp.Sleep(500*time.Millisecond)) == nil {
-		if waitCtx.Err() == nil && !covered() && waitCtx.Err() == nil {
-			log.Print("loading screen cleared")
-			_ = chromedp.Run(ctx, chromedp.Sleep(loaderSettle))
+	share := oneColourShare(img, img.Bounds())
+	return share >= logoShare && share < blankShare
+}
+
+// downloads keeps track of what a page is still fetching. Chrome doesn't say
+// how far a script has come, only when each request starts and ends, so it has
+// to listen from before the page opens.
+type downloads struct {
+	mu   sync.Mutex
+	open map[network.RequestID]bool
+	last time.Time
+}
+
+func watchDownloads(ctx context.Context) *downloads {
+	d := &downloads{open: map[network.RequestID]bool{}, last: time.Now()}
+	chromedp.ListenTarget(ctx, func(ev any) {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		switch ev := ev.(type) {
+		case *network.EventRequestWillBeSent:
+			d.open[ev.RequestID] = true
+		case *network.EventLoadingFinished:
+			delete(d.open, ev.RequestID)
+		case *network.EventLoadingFailed:
+			delete(d.open, ev.RequestID)
+		default:
 			return
 		}
+		d.last = time.Now()
+	})
+	return d
+}
+
+// quietFor is how long nothing has been downloading.
+func (d *downloads) quietFor() time.Duration {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.open) > 0 {
+		return 0
 	}
-	log.Print("loading screen still there, capturing the page as it is")
+	return time.Since(d.last)
+}
+
+// cover is what hides a page that isn't ready yet.
+type cover int
+
+const (
+	noCover cover = iota
+	loadingScreen
+	logoPage
+)
+
+// findCover looks for a cover on the page. One it can't read has none.
+func findCover(ctx context.Context) cover {
+	var loader, frame, fewWords bool
+	if chromedp.Run(ctx,
+		chromedp.Evaluate(loaderScript, &loader),
+		chromedp.Evaluate(frameScript, &frame),
+		chromedp.Evaluate(fewWordsScript, &fewWords),
+	) != nil {
+		return noCover
+	}
+	if loader {
+		return loadingScreen
+	}
+	if !frame && !fewWords {
+		return noCover
+	}
+	var shot []byte
+	if chromedp.Run(ctx, chromedp.CaptureScreenshot(&shot)) != nil {
+		return noCover
+	}
+	switch {
+	case frame && middleEmpty(shot):
+		return loadingScreen
+	case !frame && onlyLogo(shot):
+		return logoPage
+	}
+	return noCover
+}
+
+// waitForLoader waits for a loading screen (up to loaderWait) or a lone logo
+// (up to logoWait) to clear, keeping reserve of the time left for what comes
+// after. It only ever delays the screenshot: a page it can't read is taken as
+// it is.
+func waitForLoader(ctx context.Context, fetching *downloads, reserve time.Duration) {
+	left := logoWait
+	if deadline, ok := ctx.Deadline(); ok {
+		left = min(left, time.Until(deadline)-reserve)
+	}
+	if left <= 0 {
+		return
+	}
+	start := time.Now()
+	waitCtx, cancel := context.WithTimeout(ctx, left)
+	defer cancel()
+
+	found := findCover(waitCtx)
+	if found == noCover {
+		return
+	}
+	log.Printf("page not ready (only a logo: %t), waiting up to %s", found == logoPage, left)
+	for {
+		if found == loadingScreen && time.Since(start) >= loaderWait {
+			break
+		}
+		if found == logoPage && fetching.quietFor() >= logoQuiet {
+			break
+		}
+		if chromedp.Run(waitCtx, chromedp.Sleep(500*time.Millisecond)) != nil {
+			break
+		}
+		next := findCover(waitCtx)
+		if waitCtx.Err() != nil {
+			break
+		}
+		if next == noCover {
+			log.Printf("page ready after %s", time.Since(start).Round(100*time.Millisecond))
+			settle := loaderSettle
+			if found == logoPage {
+				// An app's first page is still drawing itself.
+				settle = screenshotSettle
+			}
+			_ = chromedp.Run(ctx, chromedp.Sleep(settle))
+			return
+		}
+		found = next
+	}
+	log.Printf("still not ready after %s, capturing the page as it is", time.Since(start).Round(100*time.Millisecond))
 }

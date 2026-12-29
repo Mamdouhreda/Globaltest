@@ -234,6 +234,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWa
 		responsesMu.Unlock()
 	})
 
+	fetching := watchDownloads(taskCtx)
 	start := time.Now()
 
 	// Navigate waits for the page's load event, which some sites never get
@@ -354,7 +355,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWa
 			if recordVideo {
 				reserve = videoNeeds
 			}
-			waitForLoader(ctx, reserve)
+			waitForLoader(ctx, fetching, reserve)
 			return nil
 		}),
 		chromedp.CaptureScreenshot(&screenshot),

@@ -88,7 +88,7 @@ func TestWaitForLoader(t *testing.T) {
 	cover := spinnerCSS + pageBody + `<div class="cover"><div class="dot"></div></div>`
 
 	openPage(t, ctx, cover+clearsAfter)
-	waitForLoader(ctx, 0)
+	waitForLoader(ctx, watchDownloads(ctx), 0)
 	var covered bool
 	if err := chromedp.Run(ctx, chromedp.Evaluate(loaderScript, &covered)); err != nil || covered {
 		t.Errorf("after waiting: covered = %t, err %v", covered, err)
@@ -100,7 +100,7 @@ func TestWaitForLoader(t *testing.T) {
 	short, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	start := time.Now()
-	waitForLoader(short, 4*time.Second)
+	waitForLoader(short, watchDownloads(ctx), 4*time.Second)
 	if took := time.Since(start); took > 3500*time.Millisecond {
 		t.Errorf("waited %s, want about 2s", took)
 	}
@@ -125,8 +125,76 @@ func TestWaitForLoaderInFrame(t *testing.T) {
 	if err := chromedp.Run(ctx, chromedp.Sleep(500*time.Millisecond), chromedp.CaptureScreenshot(&shot)); err != nil || !middleEmpty(shot) {
 		t.Fatalf("a spinner in a frame should look empty, err %v", err)
 	}
-	waitForLoader(ctx, 0)
+	waitForLoader(ctx, watchDownloads(ctx), 0)
 	if err := chromedp.Run(ctx, chromedp.CaptureScreenshot(&shot)); err != nil || middleEmpty(shot) {
 		t.Errorf("still empty after waiting, err %v", err)
+	}
+}
+
+const logoHTML = `<body style="margin:0;height:720px;display:flex;align-items:center;justify-content:center"><div id="logo" style="width:120px;height:60px;background:#14508c"></div>`
+
+func TestOnlyLogo(t *testing.T) {
+	ctx := chromeForTest(t)
+	cases := []struct {
+		name, html string
+		want       cover
+	}{
+		{"logo", logoHTML, logoPage},
+		{"nothing at all", `<body>`, noCover},
+		{"page with text", `<h1>Shop</h1><p>` + strings.Repeat("Words about it. ", 5) + `</p>`, noCover},
+		{"picture filling the page", `<body style="margin:0"><div style="height:400px;background:#14508c"></div>`, noCover},
+		{"form drawn without text", logoHTML + `<div style="width:380px;height:240px;background:#2070d0"></div>`, noCover},
+	}
+	for _, c := range cases {
+		openPage(t, ctx, c.html)
+		if got := findCover(ctx); got != c.want {
+			t.Errorf("%s: cover = %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+// An app that downloads for a while behind its logo is waited for, past the
+// time a loading screen gets.
+func TestWaitForLogo(t *testing.T) {
+	t.Parallel()
+	ctx := chromeForTest(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/app.js" {
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte("<!doctype html>" + logoHTML + `<script>onload=()=>{const s=document.createElement('script');s.src='/app.js';document.body.append(s)}</script>`))
+			return
+		}
+		w.Header().Set("Content-Type", "text/javascript")
+		for range 12 {
+			w.Write([]byte("//" + strings.Repeat("x", 20000) + "\n"))
+			w.(http.Flusher).Flush()
+			time.Sleep(time.Second)
+		}
+		w.Write([]byte(`document.body.innerHTML = '` + strings.Repeat(pageBody, 3) + `'`))
+	}))
+	defer server.Close()
+	fetching := watchDownloads(ctx)
+	if err := chromedp.Run(ctx, chromedp.Navigate(server.URL)); err != nil {
+		t.Fatal(err)
+	}
+	waitForLoader(ctx, fetching, 0)
+	if got := findCover(ctx); got != noCover {
+		t.Errorf("cover after waiting = %d, want none", got)
+	}
+	var words bool
+	if err := chromedp.Run(ctx, chromedp.Evaluate(`document.body.innerText.includes('Plenty')`, &words)); err != nil || !words {
+		t.Errorf("the page didn't show, err %v", err)
+	}
+}
+
+// A page that is only ever a logo doesn't hold the visitor up for long.
+func TestLogoThatStays(t *testing.T) {
+	t.Parallel()
+	ctx := chromeForTest(t)
+	openPage(t, ctx, logoHTML)
+	start := time.Now()
+	waitForLoader(ctx, watchDownloads(ctx), 0)
+	if took := time.Since(start); took < logoQuiet-time.Second || took > logoQuiet+3*time.Second {
+		t.Errorf("waited %s, want about %s", took, logoQuiet)
 	}
 }
