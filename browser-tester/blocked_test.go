@@ -63,6 +63,7 @@ func TestResponseBlocked(t *testing.T) {
 		{"challenge header alone", pageResponse{Status: 200, CFMitigated: "challenge"}, true},
 		{"forbidden", pageResponse{Status: 403}, true},
 		{"rate limited", pageResponse{Status: 429}, true},
+		{"country refused", pageResponse{Status: 451}, true},
 		{"ok", pageResponse{Status: 200}, false},
 		{"not found is the site's own page", pageResponse{Status: 404}, false},
 		{"maintenance is the site's own page", pageResponse{Status: 503}, false},

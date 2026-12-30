@@ -233,6 +233,9 @@ type resultResponse struct {
 	// Blocked means the site's firewall showed our browser a block page
 	// instead of the site.
 	Blocked bool `json:"blocked,omitempty"`
+	// HTTPStatus is what the server answered for the page. The frontend
+	// explains a 451, which hosts send to countries they refuse.
+	HTTPStatus int64 `json:"httpStatus,omitempty"`
 	// CookieBanner means the page first showed a cookie banner, which the
 	// test browser accepted: Screenshot is the page behind it, and
 	// BannerScreenshot the page as it first appeared.

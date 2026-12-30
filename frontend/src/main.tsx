@@ -58,6 +58,8 @@ type ResultResponse = {
   responseTimeMs?: number;
   // The site's firewall showed our browser a block page instead of the site.
   blocked?: boolean;
+  // What the server answered for the page.
+  httpStatus?: number;
   error?: string;
   screenshot?: string;
   // The page showed a cookie banner, which the test browser accepted:
@@ -81,6 +83,9 @@ type RegionResult =
       bannerScreenshot?: string;
       video?: string;
       blocked?: boolean;
+      // Blocked with a 451: the site turned the visit away because of where
+      // it came from, rather than because it was automated.
+      refused?: boolean;
       stillLoading?: boolean;
     }
   | { state: 'error'; error: string };
@@ -327,6 +332,17 @@ async function pollResult(testId: string): Promise<ResultResponse> {
   throw new TestError('No result after 2 minutes. Try again.');
 }
 
+// A country as it reads in a sentence: "the United States", "Japan".
+function inSentence(region: Region): string {
+  return region.label.startsWith('United ') ? `the ${region.label}` : region.label;
+}
+
+// "Japan", "Japan and Germany", "Japan, Germany and the United States".
+function listCountries(regions: Region[]): string {
+  const names = regions.map(inSentence);
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 // Turns the browser's raw failure (a Chrome net:: error or a timeout) into a
 // sentence that says what went wrong.
 function describeSiteError(error: string | undefined, region: string): string {
@@ -434,13 +450,16 @@ async function runTest(
     onStarted?.();
     const result = await pollResult(data.testId);
     if (result.status === 'ok') {
+      const refused = Boolean(result.blocked) && result.httpStatus === 451;
       return {
         state: 'ok',
         responseTimeMs: result.responseTimeMs,
-        screenshot: result.screenshot,
+        // A refusal is usually an empty page: the card explains it instead.
+        screenshot: refused ? undefined : result.screenshot,
         bannerScreenshot: result.cookieBanner ? result.bannerScreenshot : undefined,
         video: result.video,
         blocked: result.blocked,
+        refused,
         stillLoading: result.stillLoading,
       };
     }
@@ -1592,7 +1611,12 @@ function App() {
     const result = results[region.value];
     return result.state === 'ok' && !result.blocked && !result.stillLoading;
   }).length;
-  const blockedCount = resultRegions.filter((region) => isBlocked(results[region.value])).length;
+  // Countries the site refused (451), and ones its firewall blocked.
+  const refusedRegions = resultRegions.filter((region) => {
+    const result = results[region.value];
+    return result.state === 'ok' && Boolean(result.refused);
+  });
+  const blockedCount = resultRegions.filter((region) => isBlocked(results[region.value])).length - refusedRegions.length;
   const slowCount = resultRegions.filter((region) => {
     const result = results[region.value];
     return result.state === 'ok' && !result.blocked && Boolean(result.stillLoading);
@@ -1656,6 +1680,8 @@ function App() {
     }).length;
     if (loaded === 0 && limitCount > 0) {
       summary = "You've used today's free tests";
+    } else if (loaded === 0 && refusedRegions.length > 0) {
+      summary = `The site refused our visit from ${listCountries(refusedRegions)}`;
     } else if (loaded === 0 && blockedCount > 0) {
       summary = "The site's firewall blocks automated browsers, so ours was turned away. Real visitors are most likely fine";
     } else if (loaded === 0 && nonPublicSite(testedUrl)) {
@@ -1672,12 +1698,15 @@ function App() {
       summary =
         loadedInTime > 0
           ? `Loaded in ${loadedInTime} of ${resultRegions.length} countries`
-          : `Didn't finish loading in ${resultRegions.length - blockedCount} of ${resultRegions.length} countries`;
+          : `Didn't finish loading in ${resultRegions.length - blockedCount - refusedRegions.length} of ${resultRegions.length} countries`;
       if (fastest && slowest && fastest.region !== slowest.region) {
         summary += ` · fastest ${fastest.region.label} ${formatTime(fastest.ms)} · slowest ${slowest.region.label} ${formatTime(slowest.ms)}`;
       }
       if (slowCount > 0 && loadedInTime > 0) {
         summary += ` · ${slowCount} still loading after 25s`;
+      }
+      if (refusedRegions.length > 0) {
+        summary += ` · refused from ${listCountries(refusedRegions)}`;
       }
       if (blockedCount > 0) {
         summary += ` · blocked by the site's firewall in ${blockedCount}`;
@@ -1999,6 +2028,10 @@ function App() {
                 region={region}
                 result={results[region.value]}
                 site={testedUrl}
+                loadedFrom={resultRegions.filter((other) => {
+                  const result = results[other.value];
+                  return result.state === 'ok' && !result.blocked && !result.stillLoading;
+                })}
                 onRetry={() => retryRegion(region.value)}
                 onTestSite={testOtherSite}
                 onZoom={(shot, view) => zoom(resultShots, shot, view, testedUrl)}
@@ -2206,6 +2239,7 @@ function ResultCard({
   region,
   result,
   site,
+  loadedFrom,
   onRetry,
   onTestSite,
   onZoom,
@@ -2214,6 +2248,8 @@ function ResultCard({
   result: RegionResult;
   // The address tested, for the name of a saved screenshot.
   site: string;
+  // The countries in this test the site did load from.
+  loadedFrom: Region[];
   // Whether this country took a free Pro-country try, which a blocked test
   // gives back.
   onRetry: () => void;
@@ -2226,6 +2262,7 @@ function ResultCard({
   // A page still loading has no load time to show.
   const responseTimeMs = result.state === 'ok' && !result.stillLoading ? result.responseTimeMs : undefined;
   const blocked = result.state === 'ok' && Boolean(result.blocked);
+  const refused = result.state === 'ok' && Boolean(result.refused);
   const stillLoading = result.state === 'ok' && !blocked && Boolean(result.stillLoading);
   // A result with a cookie banner or a video has tabs to swap between them
   // and the screenshot. The screenshot of the page shows first; the banner
@@ -2252,7 +2289,7 @@ function ResultCard({
             <DownloadIcon />
           </button>
         )}
-        {blocked && <span className="status bg-amber-100 text-amber-900">Blocked</span>}
+        {blocked && <span className="status bg-amber-100 text-amber-900">{refused ? 'Refused' : 'Blocked'}</span>}
         {stillLoading && <span className="status bg-amber-100 text-amber-900">Over 25s</span>}
         {result.state === 'ok' && !blocked && !stillLoading && (
           <span className="status bg-emerald-100 text-emerald-900">
@@ -2268,7 +2305,19 @@ function ResultCard({
       </header>
       <div className="result-body bg-white/50">
         {result.state === 'running' && <RunningMeter region={region} startedAt={result.startedAt} site={site} />}
+        {refused && (
+          <div className="fade-in flex size-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
+            <p className="text-sm font-semibold text-slate-900">
+              This site refused our visit from {inSentence(region)} (error 451).
+            </p>
+            <p className="text-xs text-slate-700">
+              The site or its host may be blocking visitors from there.
+              {loadedFrom.length > 0 && ` It loaded fine from ${listCountries(loadedFrom)}.`}
+            </p>
+          </div>
+        )}
         {result.state === 'ok' &&
+          !refused &&
           (screenshot ? (
             <button
               type="button"
@@ -2359,7 +2408,7 @@ function ResultCard({
           script or tracker, is slow to reach them.
         </p>
       )}
-      {blocked && (
+      {blocked && !refused && (
         <p className="blocked-note">
           {hostName(site)}'s firewall blocks automated browsers running in data centres, which is how we test, so it
           turned ours away. This isn't a fault with your site: real visitors in {region.label} most likely see it fine.

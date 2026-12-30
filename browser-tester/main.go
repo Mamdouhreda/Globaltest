@@ -36,7 +36,7 @@ type result struct {
 	// not the site: see looksBlocked and responseBlocked.
 	Blocked bool `json:"blocked,omitempty"`
 	// Title and HTTPStatus are what the page was, for working out later why
-	// a screenshot looks the way it does. Not shown to the visitor.
+	// a screenshot looks the way it does. The frontend explains a 451.
 	Title      string `json:"title,omitempty"`
 	HTTPStatus int64  `json:"httpStatus,omitempty"`
 	// CookieBanner means the page first showed a cookie banner, which the

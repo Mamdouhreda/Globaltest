@@ -134,9 +134,11 @@ type pageResponse struct {
 // responseBlocked reports whether the server refused the page outright. It
 // catches bot checks whose text isn't on screen yet when the screenshot is
 // taken: Cloudflare's challenge can still be blank then, so looksBlocked has
-// nothing to read. A 403 or 429 is a refusal however the page looks.
+// nothing to read. A 403, 429 or 451 is a refusal however the page looks: 451
+// (unavailable for legal reasons) is what some hosts answer countries they
+// block, with an empty page (natxo.cat from Japan on 30 Dec).
 func responseBlocked(r pageResponse) bool {
-	return strings.EqualFold(r.CFMitigated, "challenge") || r.Status == 403 || r.Status == 429
+	return strings.EqualFold(r.CFMitigated, "challenge") || r.Status == 403 || r.Status == 429 || r.Status == 451
 }
 
 // blankShare is how much of a screenshot must be one colour for the page to
