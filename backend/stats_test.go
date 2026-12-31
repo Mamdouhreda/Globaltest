@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -77,5 +78,40 @@ func TestCountingOff(t *testing.T) {
 		if got := countingOff(httptest.NewRequest(http.MethodPost, target, nil)); got != want {
 			t.Errorf("countingOff(%s) = %t, want %t", target, got, want)
 		}
+	}
+}
+
+// A visitor who opens the payment form again isn't counted again, and one
+// DynamoDB can't answer for still counts.
+func TestFirstPassCheckout(t *testing.T) {
+	t.Setenv("RATE_LIMIT_TABLE", "globaltest-rate-limits")
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("AWS_ACCESS_KEY_ID", "test")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
+	opened := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+		if opened {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"__type":"com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException"}`))
+			return
+		}
+		opened = true
+		w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	t.Setenv("AWS_ENDPOINT_URL_DYNAMODB", server.URL)
+	// The client is made once and shared, so start afresh for this server.
+	dynamoOnce = sync.Once{}
+	t.Cleanup(func() { dynamoOnce = sync.Once{} })
+
+	for i, want := range []bool{true, false, false} {
+		if got := firstPassCheckout(context.Background(), "guest_1"); got != want {
+			t.Errorf("open %d: first = %t, want %t", i+1, got, want)
+		}
+	}
+	server.Close()
+	if !firstPassCheckout(context.Background(), "guest_1") {
+		t.Error("with DynamoDB down the visitor should count")
 	}
 }

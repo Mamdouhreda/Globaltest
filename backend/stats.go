@@ -40,7 +40,8 @@ const (
 	// A Stripe checkout was opened, and one was paid.
 	statCheckoutStarted = "checkout_started"
 	statPaid            = "paid"
-	// The $2 day pass (pass.go).
+	// The $1.99 day pass (pass.go). Opening the payment form counts once per
+	// visitor (firstPassCheckout), so this is people, not presses.
 	statPassCheckoutStarted = "pass_checkout_started"
 	statPassPaid            = "pass_paid"
 )
@@ -64,6 +65,8 @@ const (
 	// over 300ms in production and lost the count; a warm one takes a few ms.
 	statsTimeout  = 1500 * time.Millisecond
 	statsLifetime = 400 * 24 * time.Hour
+	// How long a visitor who opened the pass's payment form isn't counted again.
+	passCheckoutMemory = 30 * 24 * time.Hour
 )
 
 // countEvent adds one to today's count of event. It is detached from the
@@ -115,6 +118,30 @@ func countCheckout(r *http.Request, event string) {
 	if !countingOff(r) {
 		countEvent(r.Context(), event)
 	}
+}
+
+// firstPassCheckout reports whether userID, an account or a pass key, hasn't
+// opened the pass's payment form in the last passCheckoutMemory. Someone who
+// presses three locked countries is still one visitor deciding. If DynamoDB
+// can't say, the visitor counts.
+func firstPassCheckout(ctx context.Context, userID string) bool {
+	table := os.Getenv("RATE_LIMIT_TABLE")
+	if table == "" {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), statsTimeout)
+	defer cancel()
+	client, err := dynamoClient(ctx)
+	if err != nil {
+		log.Printf("stats: %v", err)
+		return true
+	}
+	first, err := takeFromCounter(ctx, client, table, dailyCounter{key: "checkout#" + userID, limit: 1}, time.Now().Add(passCheckoutMemory))
+	if err != nil {
+		log.Printf("stats: %v", err)
+		return true
+	}
+	return first
 }
 
 // receiveEvent counts a click the browser reports, from browserStats. The

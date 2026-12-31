@@ -504,6 +504,13 @@ function normalizeUrl(input: string): string | null {
   }
   try {
     const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    // An address pasted after another, or one missing its colon, leaves
+    // "https" at the end of the host ("example.comhttps//example.com/page").
+    // The address meant is the one after it.
+    const doubled = parsed.hostname.match(/(?:^|[^-])(https?)$/);
+    if (doubled && parsed.pathname.startsWith('//')) {
+      return normalizeUrl(`${doubled[1]}://${parsed.pathname.replace(/^\/+/, '')}${parsed.search}${parsed.hash}`);
+    }
     // A real hostname has a dot (example.com); localhost is for local testing.
     if (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost') {
       return null;

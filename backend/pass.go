@@ -146,7 +146,9 @@ func receivePassCheckout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "couldn't start checkout", http.StatusBadGateway)
 		return
 	}
-	countCheckout(r, statPassCheckoutStarted)
+	if !countingOff(r) && firstPassCheckout(ctx, userID) {
+		countEvent(ctx, statPassCheckoutStarted)
+	}
 	response := map[string]string{"url": session.URL}
 	if session.ClientSecret != "" {
 		response = map[string]string{"clientSecret": session.ClientSecret}

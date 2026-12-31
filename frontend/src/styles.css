@@ -689,6 +689,17 @@
     text-decoration: none;
     white-space: nowrap;
   }
+  /* Long country names wrap on a phone, instead of widening the page. */
+  @media (max-width: 639px) {
+    .picker-upsell-cta {
+      max-width: 100%;
+      padding-block: 6px;
+      justify-content: center;
+      border-radius: 18px;
+      text-align: center;
+      white-space: normal;
+    }
+  }
   .picker-upsell-cta:hover {
     background: #bf2c0d;
   }
