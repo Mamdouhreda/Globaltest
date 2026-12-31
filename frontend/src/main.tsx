@@ -166,6 +166,12 @@ const isProCountry = (value: string) => value !== '' && !FREE_COUNTRIES.has(valu
 // exactly one paid country in it; two or more need the day pass.
 const freeTryCovers = (regions: string[], freeTry: boolean) =>
   freeTry && regions.filter(isProCountry).length === 1;
+// The part of a free visitor's pick that runs without paying: the free
+// countries, and the first paid one while they have their free try.
+const freePart = (regions: string[], freeTry: boolean) => {
+  const first = freeTry ? regions.find(isProCountry) : undefined;
+  return regions.filter((region) => !isProCountry(region) || region === first);
+};
 // The backend's refusal once the day's free US tests are used, by this
 // visitor or, rarely, by everyone: "You've used today's free tests…" or "All
 // of today's free tests have been used…". Retrying can't help until tomorrow,
@@ -578,8 +584,8 @@ function CountryPicker({
 }: {
   selected: string[];
   onToggle: (value: string) => void;
-  // Buys the day pass, with this country added to the test.
-  onUnlock: (value: string) => void;
+  // Buys the day pass for the countries picked.
+  onUnlock: () => void;
   onSetAll: (values: string[]) => void;
   errorId?: string;
 }) {
@@ -593,36 +599,26 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Every country can be picked. For a free visitor the US says "Free";
-  // with their free try, the rest say "1 free" until one is picked, then carry
-  // a lock. Picking a locked one says under the list what it takes, with a
-  // button to open them all (lockedPick). The price is said once, there, so a
-  // lock never reads as $1.99 each.
+  // Every country can be picked. For a free visitor the US says "Free"; with
+  // their free try, the rest say "1 free" until one is picked, then all but
+  // that one carry a lock. Picking a locked one ticks it like any other, and
+  // under the list it says what it takes, with a button to pay. The price is
+  // said once, there, so a lock never reads as $1.99 each.
   const plan = usePlan();
   const freeTry = useFreeTry();
   const paidChosen = selected.filter(isProCountry);
   const badgeFor = (region: Region): 'free' | 'oneFree' | 'locked' | null => {
     if (plan !== 'free' || region.soon) return null;
     if (!isProCountry(region.value)) return 'free';
-    const checked = selected.includes(region.value);
-    if (freeTry && (paidChosen.length === 0 || (paidChosen.length === 1 && checked))) return 'oneFree';
+    if (freeTry && (paidChosen.length === 0 || paidChosen[0] === region.value)) return 'oneFree';
     return 'locked';
   };
   // Beside the US in the box: the free country still to pick.
   const offerOneFree = plan === 'free' && freeTry && paidChosen.length === 0;
-  const [lockedPick, setLockedPick] = useState<Region>();
-  function pick(region: Region) {
-    if (badgeFor(region) === 'locked' && !selected.includes(region.value)) {
-      setLockedPick(region);
-      return;
-    }
-    setLockedPick(undefined);
-    onToggle(region.value);
-  }
-
   const available = REGIONS.filter((region) => !region.soon);
   const chosen = REGIONS.filter((region) => !region.soon && selected.includes(region.value));
   const allSelected = chosen.length === available.length;
+  const lockedChosen = chosen.filter((region) => badgeFor(region) === 'locked');
 
   const needle = query.trim().toLowerCase();
   const matching = REGIONS.filter((region) =>
@@ -633,7 +629,6 @@ function CountryPicker({
     setOpen(false);
     setQuery('');
     setPreview(undefined);
-    setLockedPick(undefined);
     if (returnFocus) {
       triggerRef.current?.focus();
     }
@@ -732,7 +727,7 @@ function CountryPicker({
                   event.preventDefault();
                   const first = matching.find((region) => !region.soon);
                   if (needle && first) {
-                    pick(first);
+                    onToggle(first.value);
                     setQuery('');
                   }
                 }
@@ -796,7 +791,7 @@ function CountryPicker({
                             type="checkbox"
                             checked={checked}
                             disabled={region.soon}
-                            onChange={() => pick(region)}
+                            onChange={() => onToggle(region.value)}
                             className="sr-only"
                           />
                           <span aria-hidden>{region.flag}</span>
@@ -822,13 +817,15 @@ function CountryPicker({
             })}
           </div>
 
-          {plan === 'free' && lockedPick ? (
+          {lockedChosen.length > 0 ? (
             <div role="status" className="picker-unlock">
               <p>
-                <LockIcon /> <strong>{lockedPick.label}</strong> is locked. Open all {available.length} countries for 48
-                hours, with scroll videos and the live browser: $1.99, paid once.
+                <LockIcon />{' '}
+                <strong>{lockedChosen.length > 2 ? `${lockedChosen.length} of these countries` : joinNames(lockedChosen.map(inSentence))}</strong>{' '}
+                {lockedChosen.length === 1 ? 'comes' : 'come'} with the 48-hour pass: all {available.length} countries, scroll videos and the
+                live browser. $1.99, paid once.
               </p>
-              <button type="button" onClick={() => onUnlock(lockedPick.value)} className="picker-upsell-cta">
+              <button type="button" onClick={onUnlock} className="picker-upsell-cta">
                 Open all countries, $1.99
               </button>
             </div>
@@ -1442,11 +1439,10 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // A locked country's "Open all countries" goes to the day pass: sign-up if
-  // needed, then Stripe, and the test runs with that country once the pass is
-  // on.
-  function unlockCountry(value: string) {
-    rememberCheckoutTest(normalizeUrl(url) ?? '', [...new Set([...selected, value])]);
+  // "Open all countries" in the list goes to the day pass, and the test runs
+  // with the countries picked once the pass is on.
+  function unlockCountries() {
+    rememberCheckoutTest(normalizeUrl(url) ?? '', selected);
     startPass();
   }
 
@@ -1547,6 +1543,25 @@ function App() {
     await Promise.all(regions.map((region) => runRegion(region, target, video, pass)));
   }
 
+  // The countries picked go past what's free: the test button buys the pass,
+  // and a note under it offers the free part instead. The US if none is.
+  const needsPass = plan === 'free' && selected.some(isProCountry) && !freeTryCovers(selected, freeTry);
+  const freeInstead = freePart(selected, freeTry).length > 0 ? freePart(selected, freeTry) : STARTING_COUNTRIES;
+
+  const needPassNames = selected.filter((region) => !freeInstead.includes(region)).map((region) => labelOf(region).replace(/^United/, 'the United'));
+
+  async function testFreePart() {
+    if (isSubmitting) return;
+    const target = normalizeUrl(url);
+    if (!target) {
+      setUrlError('Enter a website address, like example.com');
+      inputRef.current?.focus();
+      return;
+    }
+    setSelected(freeInstead);
+    await startTest(target, freeInstead, false);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) {
@@ -1566,7 +1581,7 @@ function App() {
     const chosen = REGIONS.filter((region) => selected.includes(region.value)).map((region) => region.value);
     // Other countries need the day pass, beyond the one free try: buy it
     // straight away, and the test runs once it's on (the welcome effect below).
-    if (plan === 'free' && chosen.some(isProCountry) && !freeTryCovers(chosen, freeTry)) {
+    if (needsPass) {
       rememberCheckoutTest(target, chosen);
       startPass();
       return;
@@ -1906,7 +1921,7 @@ function App() {
                 <CountryPicker
                   selected={selected}
                   onToggle={toggleRegion}
-                  onUnlock={unlockCountry}
+                  onUnlock={unlockCountries}
                   onSetAll={setSelected}
                   errorId={selected.length === 0 ? countryErrorId : undefined}
                 />
@@ -1919,10 +1934,12 @@ function App() {
                 type="submit"
                 disabled={isSubmitting}
                 aria-label={startLabel}
-                className="send-button"
+                className={`send-button ${needsPass && !isSubmitting ? 'has-price' : ''}`}
               >
-                {/* Phones have room for the arrow only */}
+                {/* Phones have room for the arrow only, or the price when
+                    pressing it goes to pay. */}
                 <span className="hidden sm:inline">{startLabel}</span>
+                {needsPass && !isSubmitting && <span className="sm:hidden">$1.99</span>}
                 {isSubmitting ? <span className="spinner" aria-hidden /> : <ArrowUpIcon />}
               </button>
             </div>
@@ -1962,6 +1979,22 @@ function App() {
               <PassCta label={`Unlock ${linkedProNames.length === 1 ? linkedProNames[0] : 'them'} now, $1.99`} />
             </div>
           )}
+          {needsPass && linkedPro.length === 0 && !isSubmitting && (
+            <div role="status" className="picker-upsell linked-pro">
+              <p>
+                <strong>{needPassNames.length > 2 ? `${needPassNames.length} of these countries` : joinNames(needPassNames)}</strong>{' '}
+                {needPassNames.length === 1 ? 'comes' : 'come'} with the 48-hour pass: every country, scroll videos and the live
+                browser. $1.99, paid once, full refund within 7 days.
+              </p>
+              <button type="submit" className="picker-upsell-cta">
+                Test {selected.length === 1 ? labelOf(selected[0]) : `all ${selected.length} countries`}, $1.99
+              </button>
+              <button type="button" onClick={() => void testFreePart()} className="text-button rounded-full px-3 py-1 text-sm font-semibold">
+                {freeInstead.every((region) => selected.includes(region)) ? 'Test only' : 'Test from'}{' '}
+                {joinNames(freeInstead.map((region) => labelOf(region).replace(/^United/, 'the United')))}, free
+              </button>
+            </div>
+          )}
           {welcome && (
             <p role="status" className="trial-note">
               {!welcomeReady && welcomeSlow
@@ -1975,7 +2008,7 @@ function App() {
               {welcome === 'pass' && welcomeReady && signedIn === false && <PassLinkNote />}
             </p>
           )}
-          {plan === 'free' && linkedPro.length === 0 && !isSubmitting && (
+          {plan === 'free' && linkedPro.length === 0 && !needsPass && !isSubmitting && (
             <p className="plan-line">
               {freeTry ? 'The US is free, and so is one more country of your choice.' : 'The US is free.'}{' '}
               Every country, scroll videos and the live browser:{' '}
