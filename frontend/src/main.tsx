@@ -424,6 +424,23 @@ function getBotPass(checkArea: HTMLElement): Promise<string | undefined> {
   return botPass.value;
 }
 
+// The backend's words for a pass it won't take (botCheckFailedMessage).
+function isBotCheckMessage(message: string): boolean {
+  return message.startsWith("The bot check didn't pass");
+}
+
+// A pass only works from the internet address it was given to, so moving to
+// another one (mobile data, a VPN, an office network) makes it useless. This
+// drops the refused pass and gets a new one. Countries refused together share
+// the new one: only the first still finds the refused pass in place.
+async function renewBotPass(refused: string | undefined, checkArea: HTMLElement): Promise<string | undefined> {
+  const kept = botPass;
+  if (kept && (await kept.value.catch(() => undefined)) === refused && botPass === kept) {
+    botPass = undefined;
+  }
+  return getBotPass(checkArea);
+}
+
 // Runs one test in one region, with a screenshot and, if asked for, a scroll
 // video. Regional
 // tests start a Fargate task and are polled; the local test returns its
@@ -1463,7 +1480,11 @@ function App() {
   async function runRegion(region: string, target: string, video: boolean, pass: string | undefined) {
     setResult(region, { state: 'running', startedAt: Date.now() });
     try {
-      const result = await runTest(target, region, video, pass, () => {});
+      const result = await runTest(target, region, video, pass, () => {}).catch(async (error) => {
+        if (!(error instanceof TestError) || !isBotCheckMessage(error.message)) throw error;
+        const renewed = await renewBotPass(pass, checkAreaRef.current!);
+        return runTest(target, region, video, renewed, () => {});
+      });
       setResult(region, result);
       // The free try is used once it showed the site; a failed or blocked
       // test gets it back from the backend.
@@ -1486,10 +1507,17 @@ function App() {
   }
 
   async function retryRegion(region: string) {
+    // Shown as running from the click, which takes the Retry button away: the
+    // bot check takes a moment, and each click in it used to send a test.
+    const before = results[region];
+    if (before.state === 'running') return;
+    setResult(region, { state: 'running', startedAt: Date.now() });
     const pass = await passBotCheck();
-    if (pass !== null) {
-      await runRegion(region, testedUrl, testedVideo, pass);
+    if (pass === null) {
+      setResult(region, before);
+      return;
     }
+    await runRegion(region, testedUrl, testedVideo, pass);
   }
 
   async function startTest(target: string, requested: string[], video: boolean, live = false) {
