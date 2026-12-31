@@ -687,6 +687,16 @@
   .picker-upsell-cta:hover {
     background: #e43d1b;
   }
+  /* The free choice beside the paid one: plainly a button, but grey, so the
+     paid one stands out */
+  .picker-upsell-cta.is-quiet {
+    border: 1px solid #c9c5c1;
+    background: #e7e5e4;
+    color: #44403c;
+  }
+  .picker-upsell-cta.is-quiet:hover {
+    background: #d6d3d1;
+  }
   /* Under the results after a free test from a Pro country: offer more. */
   .after-trial {
     display: flex;

@@ -1989,7 +1989,7 @@ function App() {
               <button type="submit" className="picker-upsell-cta">
                 Test {selected.length === 1 ? labelOf(selected[0]) : `all ${selected.length} countries`}, $1.99
               </button>
-              <button type="button" onClick={() => void testFreePart()} className="text-button rounded-full px-3 py-1 text-sm font-semibold">
+              <button type="button" onClick={() => void testFreePart()} className="picker-upsell-cta is-quiet">
                 {freeInstead.every((region) => selected.includes(region)) ? 'Test only' : 'Test from'}{' '}
                 {joinNames(freeInstead.map((region) => labelOf(region).replace(/^United/, 'the United')))}, free
               </button>
