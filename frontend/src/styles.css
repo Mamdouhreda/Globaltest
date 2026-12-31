@@ -3398,6 +3398,11 @@ html.is-pay-open {
     min-height: 100%;
     border-radius: 0;
   }
+  /* Stays in reach while the form scrolls. */
+  .pay-close {
+    position: fixed;
+    box-shadow: 0 1px 6px rgb(15 23 42 / 0.2);
+  }
   .pay-summary {
     padding: 20px 20px 16px;
   }

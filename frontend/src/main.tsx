@@ -574,6 +574,9 @@ function countCountries(chosen: Region[], total: number): string {
   return chosen.length === total && total > 2 ? `All ${total} countries` : `${chosen.length} countries`;
 }
 
+// Whether the payment pop-up (pay-dialog.tsx) is over the page.
+const isPayOpen = () => document.documentElement.classList.contains('is-pay-open');
+
 // The countries as a dropdown: a line with the chosen flags that opens a list
 // to search, grouped by continent, under a map that lights up as they're
 // picked. On a phone the list is a sheet from the bottom of the screen.
@@ -586,8 +589,8 @@ function CountryPicker({
 }: {
   selected: string[];
   onToggle: (value: string) => void;
-  // Buys the day pass for the countries picked.
-  onUnlock: () => void;
+  // Buys the day pass for the countries picked, plus the locked one pressed.
+  onUnlock: (value?: string) => void;
   onSetAll: (values: string[]) => void;
   errorId?: string;
 }) {
@@ -601,11 +604,12 @@ function CountryPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // Every country can be picked. For a free visitor the US says "Free"; with
-  // their free try, the rest say "1 free" until one is picked, then all but
-  // that one carry a lock. Picking a locked one ticks it like any other, and
-  // under the list it says what it takes, with a button to pay. The price is
-  // said once, there, so a lock never reads as $1.99 each.
+  // For a free visitor the US says "Free"; with their free try, the rest say
+  // "1 free" until one is picked, then all but that one carry a lock. Pressing
+  // a locked one opens the payment pop-up and doesn't tick it, so closing the
+  // pop-up leaves them in the list with their free countries as they were.
+  // "Select all" still ticks locked ones; under the list it then says what
+  // they take, with a button to pay.
   const plan = usePlan();
   const freeTry = useFreeTry();
   const paidChosen = selected.filter(isProCountry);
@@ -627,6 +631,11 @@ function CountryPicker({
     `${region.label} ${region.value} ${region.keywords ?? ''}`.toLowerCase().includes(needle),
   );
 
+  function pick(region: Region) {
+    if (badgeFor(region) === 'locked' && !selected.includes(region.value)) onUnlock(region.value);
+    else onToggle(region.value);
+  }
+
   function close(returnFocus = false) {
     setOpen(false);
     setQuery('');
@@ -641,7 +650,8 @@ function CountryPicker({
       return;
     }
     function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      // The list stays open behind the payment pop-up, to come back to.
+      if (!rootRef.current?.contains(event.target as Node) && !isPayOpen()) {
         close();
       }
     }
@@ -669,7 +679,7 @@ function CountryPicker({
           }
         }}
         onBlur={(event) => {
-          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !isPayOpen()) {
             close();
           }
         }}
@@ -729,7 +739,7 @@ function CountryPicker({
                   event.preventDefault();
                   const first = matching.find((region) => !region.soon);
                   if (needle && first) {
-                    onToggle(first.value);
+                    pick(first);
                     setQuery('');
                   }
                 }
@@ -793,7 +803,7 @@ function CountryPicker({
                             type="checkbox"
                             checked={checked}
                             disabled={region.soon}
-                            onChange={() => onToggle(region.value)}
+                            onChange={() => pick(region)}
                             className="sr-only"
                           />
                           <span aria-hidden>{region.flag}</span>
@@ -827,7 +837,7 @@ function CountryPicker({
                 {lockedChosen.length === 1 ? 'comes' : 'come'} with the 48-hour pass: all {available.length} countries, scroll videos and the
                 live browser. $1.99, paid once.
               </p>
-              <button type="button" onClick={onUnlock} className="picker-upsell-cta">
+              <button type="button" onClick={() => onUnlock()} className="picker-upsell-cta">
                 Open all countries, $1.99
               </button>
             </div>
@@ -1455,10 +1465,10 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // "Open all countries" in the list goes to the day pass, and the test runs
-  // with the countries picked once the pass is on.
-  function unlockCountries() {
-    rememberCheckoutTest(normalizeUrl(url) ?? '', selected);
+  // A locked country, or "Open all countries", in the list goes to the day
+  // pass. Once it's on, the test runs with the countries picked and that one.
+  function unlockCountries(extra?: string) {
+    rememberCheckoutTest(normalizeUrl(url) ?? '', extra ? [...selected, extra] : selected);
     startPass();
   }
 
