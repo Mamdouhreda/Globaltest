@@ -1,25 +1,25 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AU, BH, BR, CA, CH, CL, DE, ES, FR, GB, HK, ID, IE, IN, IT, JP, KR, MX, MY, NZ, SE, SG, TH, TW, US, ZA } from 'country-flag-icons/react/3x2';
-import facebookBrazil from './assets/example-facebook-brazil.png';
-import facebookGermany from './assets/example-facebook-germany.png';
-import facebookIndia from './assets/example-facebook-india.png';
-import facebookUs from './assets/example-facebook-us.png';
-import msnBrazil from './assets/example-msn-brazil.png';
+import facebookBrazil from './assets/example-facebook-brazil.webp';
+import facebookGermany from './assets/example-facebook-germany.webp';
+import facebookIndia from './assets/example-facebook-india.webp';
+import facebookUs from './assets/example-facebook-us.webp';
+import msnBrazil from './assets/example-msn-brazil.webp';
 import msnBrazilVideo from './assets/example-msn-brazil.mp4';
-import msnGermany from './assets/example-msn-germany.png';
+import msnGermany from './assets/example-msn-germany.webp';
 import msnGermanyVideo from './assets/example-msn-germany.mp4';
-import msnIndia from './assets/example-msn-india.png';
+import msnIndia from './assets/example-msn-india.webp';
 import msnIndiaVideo from './assets/example-msn-india.mp4';
-import msnUs from './assets/example-msn-us.png';
+import msnUs from './assets/example-msn-us.webp';
 import msnUsVideo from './assets/example-msn-us.mp4';
-import yahooBrazil from './assets/example-yahoo-brazil.png';
+import yahooBrazil from './assets/example-yahoo-brazil.webp';
 import yahooBrazilVideo from './assets/example-yahoo-brazil.mp4';
-import yahooGermany from './assets/example-yahoo-germany.png';
+import yahooGermany from './assets/example-yahoo-germany.webp';
 import yahooGermanyVideo from './assets/example-yahoo-germany.mp4';
-import yahooIndia from './assets/example-yahoo-india.png';
+import yahooIndia from './assets/example-yahoo-india.webp';
 import yahooIndiaVideo from './assets/example-yahoo-india.mp4';
-import yahooUs from './assets/example-yahoo-us.png';
+import yahooUs from './assets/example-yahoo-us.webp';
 import yahooUsVideo from './assets/example-yahoo-us.mp4';
 import './guide';
 import { endLiveSession, LiveButton, LiveDialog } from './live';
@@ -289,7 +289,7 @@ async function downloadScreenshot(shot: Shot, site: string, view: View = 'screen
   }
   const link = document.createElement('a');
   link.href = href;
-  link.download = `${hostName(site)}-${shot.region.value || 'local'}${banner ? '-cookie-banner' : ''}.png`;
+  link.download = `${hostName(site)}-${shot.region.value || 'local'}${banner ? '-cookie-banner' : ''}.${/\.webp$/.test(source) ? 'webp' : 'png'}`;
   link.click();
 }
 
@@ -350,6 +350,8 @@ function listCountries(regions: Region[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
+const WRONG_ADDRESS_MESSAGE = "This address doesn't exist. Check the spelling.";
+
 // Turns the browser's raw failure (a Chrome net:: error or a timeout) into a
 // sentence that says what went wrong.
 function describeSiteError(error: string | undefined, region: string): string {
@@ -357,7 +359,7 @@ function describeSiteError(error: string | undefined, region: string): string {
     return "The site couldn't be loaded from here.";
   }
   if (/ERR_NAME_NOT_RESOLVED|no such host/.test(error)) {
-    return "This address doesn't exist. Check the spelling.";
+    return WRONG_ADDRESS_MESSAGE;
   }
   if (error.includes('not a public internet address')) {
     return 'Only public websites can be tested.';
@@ -1206,6 +1208,12 @@ function CountryMap({ selected, preview }: { selected: string[]; preview?: strin
   );
 }
 
+// A phone, or a browser asked to save data, gets the examples as pictures: the
+// videos are a megabyte or two each.
+const IS_PHONE = window.matchMedia('(max-width: 639px)').matches;
+const SAVE_DATA = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+const EXAMPLE_VIDEOS = !IS_PHONE && !SAVE_DATA;
+
 // How long an example shows each country before moving to the next.
 const SHOWCASE_MS = 6000;
 
@@ -1225,18 +1233,26 @@ function ExampleShowcase({
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(REDUCE_MOTION);
   const shot = example.shots[index];
-  const playing = Boolean(shot.video && !paused);
+  // Nothing plays, downloads or moves on until the example is on screen.
+  const [onScreen, setOnScreen] = useState(false);
+  const figureRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.25 });
+    observer.observe(figureRef.current!);
+    return () => observer.disconnect();
+  }, []);
+  const playing = Boolean(EXAMPLE_VIDEOS && shot.video && !paused && onScreen);
 
   useEffect(() => {
-    if (paused || hold) {
+    if (paused || hold || !onScreen) {
       return;
     }
     const timer = window.setTimeout(() => setIndex((index + 1) % example.shots.length), SHOWCASE_MS);
     return () => window.clearTimeout(timer);
-  }, [index, paused, hold, example.shots.length]);
+  }, [index, paused, hold, onScreen, example.shots.length]);
 
   return (
-    <figure className="showcase">
+    <figure ref={figureRef} className="showcase">
       <div className="showcase-window">
         <div className="showcase-bar">
           <span className="showcase-lights" aria-hidden>
@@ -1284,7 +1300,7 @@ function ExampleShowcase({
             onClick={() => setIndex(itemIndex)}
             aria-pressed={itemIndex === index}
             aria-label={`Show ${example.url} from ${item.region.label}`}
-            className={`showcase-tab ${itemIndex === index ? 'is-active' : ''} ${paused ? 'is-paused' : ''}`}
+            className={`showcase-tab ${itemIndex === index ? 'is-active' : ''} ${paused || !onScreen ? 'is-paused' : ''}`}
             style={{ '--showcase-ms': `${SHOWCASE_MS}ms` } as React.CSSProperties}
           >
             <span aria-hidden>{item.region.flag}</span>
@@ -1538,7 +1554,12 @@ function App() {
       endLiveSession();
       setLiveTest({ region: liveRegion, site: target, key: Date.now() });
     }
-    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    // A phone shows little of the results under the form, so there they go to
+    // the top of the screen, with the keyboard out of the way.
+    if (IS_PHONE) (document.activeElement as HTMLElement | null)?.blur();
+    requestAnimationFrame(() =>
+      resultsRef.current?.scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: IS_PHONE ? 'start' : 'nearest' }),
+    );
 
     await Promise.all(regions.map((region) => runRegion(region, target, video, pass)));
   }
@@ -1546,6 +1567,12 @@ function App() {
   // The countries picked go past what's free: the test button buys the pass,
   // and a note under it offers the free part instead. The US if none is.
   const needsPass = plan === 'free' && selected.some(isProCountry) && !freeTryCovers(selected, freeTry);
+  // Right after a test the box still holds the same one, and offering to pay
+  // for what was just seen free would be wrong: the offer is under the results.
+  const justTested =
+    normalizeUrl(url) === testedUrl &&
+    Object.keys(results).length === selected.length &&
+    selected.every((region) => region in results);
   const freeInstead = freePart(selected, freeTry).length > 0 ? freePart(selected, freeTry) : STARTING_COUNTRIES;
 
   const needPassNames = selected.filter((region) => !freeInstead.includes(region)).map((region) => labelOf(region).replace(/^United/, 'the United'));
@@ -1934,12 +1961,14 @@ function App() {
                 type="submit"
                 disabled={isSubmitting}
                 aria-label={startLabel}
-                className={`send-button ${needsPass && !isSubmitting ? 'has-price' : ''}`}
+                className={`send-button ${isSubmitting ? '' : 'has-words'}`}
               >
-                {/* Phones have room for the arrow only, or the price when
-                    pressing it goes to pay. */}
+                {/* Phones have room for a word or two: whether pressing it is
+                    free, or goes to pay. */}
                 <span className="hidden sm:inline">{startLabel}</span>
-                {needsPass && !isSubmitting && <span className="sm:hidden">$1.99</span>}
+                {!isSubmitting && (
+                  <span className="sm:hidden">{needsPass ? '$1.99' : plan === 'pro' || selected.length === 0 ? 'Test' : 'Test free'}</span>
+                )}
                 {isSubmitting ? <span className="spinner" aria-hidden /> : <ArrowUpIcon />}
               </button>
             </div>
@@ -1979,7 +2008,7 @@ function App() {
               <PassCta label={`Unlock ${linkedProNames.length === 1 ? linkedProNames[0] : 'them'} now, $1.99`} />
             </div>
           )}
-          {needsPass && linkedPro.length === 0 && !isSubmitting && (
+          {needsPass && !justTested && linkedPro.length === 0 && !isSubmitting && (
             <div role="status" className="picker-upsell linked-pro">
               <p>
                 <strong>{needPassNames.length > 2 ? `${needPassNames.length} of these countries` : joinNames(needPassNames)}</strong>{' '}
@@ -2008,7 +2037,8 @@ function App() {
               {welcome === 'pass' && welcomeReady && signedIn === false && <PassLinkNote />}
             </p>
           )}
-          {plan === 'free' && linkedPro.length === 0 && !needsPass && !isSubmitting && (
+          {/* Kept during a test, so nothing below it moves as one ends. */}
+          {plan === 'free' && linkedPro.length === 0 && (!needsPass || justTested) && (
             <p className="plan-line">
               {freeTry ? 'The US is free, and so is one more country of your choice.' : 'The US is free.'}{' '}
               Every country, scroll videos and the live browser:{' '}
@@ -2110,6 +2140,11 @@ function App() {
                   return result.state === 'ok' && !result.blocked && !result.stillLoading;
                 })}
                 onRetry={() => retryRegion(region.value)}
+                onFixAddress={() => {
+                  setUrl(testedUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''));
+                  inputRef.current?.focus({ preventScroll: true });
+                  inputRef.current?.scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'center' });
+                }}
                 onTestSite={testOtherSite}
                 onZoom={(shot, view) => zoom(resultShots, shot, view, testedUrl)}
               />
@@ -2318,6 +2353,7 @@ function ResultCard({
   site,
   loadedFrom,
   onRetry,
+  onFixAddress,
   onTestSite,
   onZoom,
 }: {
@@ -2330,10 +2366,13 @@ function ResultCard({
   // Whether this country took a free Pro-country try, which a blocked test
   // gives back.
   onRetry: () => void;
+  // Goes back to the address box, to correct it.
+  onFixAddress: () => void;
   // Tests another address in the same countries.
   onTestSite: (site: string) => void;
   onZoom: (shot: Shot, view: View) => void;
 }) {
+  const wrongAddress = result.state === 'error' && result.error === WRONG_ADDRESS_MESSAGE;
   const notPublic = result.state === 'error' ? nonPublicSite(site) : undefined;
   const { screenshot, bannerScreenshot, video } = result.state === 'ok' ? result : {};
   // A page still loading has no load time to show.
@@ -2454,8 +2493,9 @@ function ResultCard({
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={onRetry} className="retry-button">
-                Retry
+              // An address that doesn't exist fails the same way every time.
+              <button type="button" onClick={wrongAddress ? onFixAddress : onRetry} className="retry-button">
+                {wrongAddress ? 'Fix the address' : 'Retry'}
               </button>
             )}
           </div>
@@ -2529,14 +2569,13 @@ function PassLinkNote() {
 // they haven't seen. It shows only the flag and a lock, never a made-up page.
 function LockedCard({ region, site, onUnlock }: { region: Region; site: string; onUnlock: () => void }) {
   return (
-    <article className="glass-card locked-card overflow-hidden rounded-2xl">
+    <article className="glass-card locked-card flex flex-col overflow-hidden rounded-2xl">
       <header className="flex items-center gap-x-2 px-3 py-2">
         <span aria-hidden>{region.flag}</span>
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{region.label}</h3>
         <span className="status bg-slate-100 text-slate-700">Locked</span>
       </header>
-      <div className="result-body flex flex-col items-center justify-center gap-3 px-4 py-3 text-center">
-        <LockIcon />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-6 pt-3 text-center">
         <p className="text-sm font-medium text-slate-800">
           What do visitors in {region.label} see on {site}?
         </p>

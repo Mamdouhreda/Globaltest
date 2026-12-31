@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import './guide';
 import { useAuth, useClerk } from '@clerk/react';
 import { AccountButton, AccountProvider, countEvent, goToBilling, passTimeLeft, startPass, takePassError, usePass, usePlan } from './account';
-import msnUs from './assets/example-msn-us.png';
-import msnBrazil from './assets/example-msn-brazil.png';
-import msnGermany from './assets/example-msn-germany.png';
-import msnIndia from './assets/example-msn-india.png';
+import msnUs from './assets/example-msn-us.webp';
+import msnBrazil from './assets/example-msn-brazil.webp';
+import msnGermany from './assets/example-msn-germany.webp';
+import msnIndia from './assets/example-msn-india.webp';
 import { SiteHeader } from './site-header';
 import './styles.css';
 

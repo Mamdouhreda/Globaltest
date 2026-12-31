@@ -288,9 +288,14 @@
       padding: 0 12px 0 16px;
     }
   }
-  /* A phone's button is round for its arrow; the price needs some room */
-  .send-button.has-price {
+  /* A phone's button is round for its spinner; words need some room */
+  .send-button.has-words {
     padding: 0 12px;
+  }
+  @media (min-width: 640px) {
+    .send-button.has-words {
+      padding: 0 12px 0 16px;
+    }
   }
   .send-button:hover:not(:disabled) {
     background: #aa280e;
@@ -677,7 +682,7 @@
     min-height: 32px;
     padding: 0 14px;
     border-radius: 9999px;
-    background: #fe4e2b;
+    background: #d93512;
     color: #fff;
     font-size: 13px;
     font-weight: 600;
@@ -685,7 +690,7 @@
     white-space: nowrap;
   }
   .picker-upsell-cta:hover {
-    background: #e43d1b;
+    background: #bf2c0d;
   }
   /* The free choice beside the paid one: plainly a button, but grey, so the
      paid one stands out */
@@ -900,7 +905,7 @@
     color: #aa280e;
   }
   .site-nav-cta {
-    background: #fe4e2b;
+    background: #d93512;
     color: #fff;
     box-shadow: 0 6px 16px -6px rgb(254 78 43 / 0.6);
     transition: background-color 150ms, transform 150ms;
@@ -1035,7 +1040,7 @@
   .site-menu a.site-menu-cta {
     margin-top: 6px;
     text-align: center;
-    background: #fe4e2b;
+    background: #d93512;
     color: #fff;
   }
   .site-menu a.site-menu-cta:hover {
@@ -2880,7 +2885,7 @@
     padding-top: 18px;
     border-top: 1px solid rgb(142 33 11 / 0.08);
     font-size: 13px;
-    color: #94a3b8;
+    color: #5b6b82;
   }
   .guide footer.site-footer .site-footer-bottom p {
     margin: 0;
@@ -3184,7 +3189,7 @@
   .contact-submit {
     justify-self: start;
     border-radius: 999px;
-    background: #fe4e2b;
+    background: #d93512;
     padding: 11px 24px;
     color: #fff;
     font-weight: 700;
