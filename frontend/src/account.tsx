@@ -1,4 +1,5 @@
 import React from 'react';
+import type { FreeChoice } from './pay-dialog';
 import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton, useAuth } from '@clerk/react';
 
 // The US works signed out, and so does one free test from another
@@ -231,13 +232,14 @@ async function createPassSession(): Promise<string> {
   return new Promise<string>(() => {});
 }
 
-async function payForPass(): Promise<void> {
+async function payForPass(freeChoice?: FreeChoice): Promise<void> {
   if (!STRIPE_KEY) return payOnStripePage();
   document.documentElement.classList.add('is-paying');
   try {
     const { openPayDialog } = await import('./pay-dialog');
     openPayDialog({
       publishableKey: STRIPE_KEY,
+      freeChoice,
       createSession: createPassSession,
       onHosted: () => void payOnStripePage(),
     });
@@ -252,6 +254,11 @@ async function payForPass(): Promise<void> {
 // on a pass key kept in this browser, so there's no account to make first.
 export function startPass(): void {
   void payForPass();
+}
+
+// The same pop-up, with a button to go on free instead.
+export function startPassOrFree(freeChoice: FreeChoice): void {
+  void payForPass(freeChoice);
 }
 
 // A click on any link to the pass ("/pricing?buy=pass") buys it in place. Only

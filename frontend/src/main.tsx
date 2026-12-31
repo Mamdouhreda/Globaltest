@@ -32,6 +32,7 @@ import { refreshPlan, PassCta,
   markFreeTryUsed,
   passLink,
   startPass,
+  startPassOrFree,
   useFreeTry,
   usePlan,
   useSignedIn,
@@ -590,7 +591,7 @@ function CountryPicker({
   selected: string[];
   onToggle: (value: string) => void;
   // Buys the day pass for the countries picked, plus the locked one pressed.
-  onUnlock: (value?: string) => void;
+  onUnlock: (value?: string, freeChoice?: { label: string; onPick: () => void }) => void;
   onSetAll: (values: string[]) => void;
   errorId?: string;
 }) {
@@ -632,8 +633,21 @@ function CountryPicker({
   );
 
   function pick(region: Region) {
-    if (badgeFor(region) === 'locked' && !selected.includes(region.value)) onUnlock(region.value);
-    else onToggle(region.value);
+    if (badgeFor(region) !== 'locked' || selected.includes(region.value)) {
+      onToggle(region.value);
+      return;
+    }
+    if (!freeTry) {
+      onUnlock(region.value);
+      return;
+    }
+    // Locked only because another country has their free test: they can move
+    // it to this one instead of paying.
+    const instead = REGIONS.filter((other) => paidChosen.includes(other.value));
+    onUnlock(region.value, {
+      label: `Not now, test ${inSentence(region)} free${instead.length === 1 ? ` instead of ${inSentence(instead[0])}` : ''}`,
+      onPick: () => onSetAll([...selected.filter((value) => !isProCountry(value)), region.value]),
+    });
   }
 
   function close(returnFocus = false) {
@@ -1467,9 +1481,10 @@ function App() {
 
   // A locked country, or "Open all countries", in the list goes to the day
   // pass. Once it's on, the test runs with the countries picked and that one.
-  function unlockCountries(extra?: string) {
+  function unlockCountries(extra?: string, freeChoice?: { label: string; onPick: () => void }) {
     rememberCheckoutTest(normalizeUrl(url) ?? '', extra ? [...selected, extra] : selected);
-    startPass();
+    if (freeChoice) startPassOrFree(freeChoice);
+    else startPass();
   }
 
   function toggleRegion(value: string) {

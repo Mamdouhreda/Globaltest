@@ -22,7 +22,12 @@ const INCLUDED = [
   'No account needed',
 ];
 
+// A free way on from the pop-up, for a visitor who still has their free test:
+// closes it and swaps their free country for the one they pressed.
+export type FreeChoice = { label: string; onPick: () => void };
+
 type Props = {
+  freeChoice?: FreeChoice;
   publishableKey: string;
   // Starts a checkout and returns its client secret.
   createSession: () => Promise<string>;
@@ -49,7 +54,7 @@ function TrustIcon({ d }: { d: string }) {
   );
 }
 
-function PayDialog({ publishableKey, createSession, onHosted, onClose }: Props & { onClose: () => void }) {
+function PayDialog({ publishableKey, createSession, onHosted, freeChoice, onClose }: Props & { onClose: () => void }) {
   const formRef = React.useRef<HTMLDivElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const [error, setError] = React.useState('');
@@ -136,6 +141,18 @@ function PayDialog({ publishableKey, createSession, onHosted, onClose }: Props &
           <p className="pay-small">
             Your pass starts as soon as you pay. <a href="/terms" target="_blank" rel="noopener">Terms</a>
           </p>
+          {freeChoice && (
+            <button
+              type="button"
+              className="pay-free"
+              onClick={() => {
+                onClose();
+                freeChoice.onPick();
+              }}
+            >
+              {freeChoice.label}
+            </button>
+          )}
         </section>
         <section className="pay-form" aria-label="Payment">
           {error ? (

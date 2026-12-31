@@ -3286,6 +3286,21 @@ html.is-pay-open {
   background: #fff8f6;
   color: #3a1408;
 }
+.pay-free {
+  width: 100%;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pay-free:hover {
+  background: #f1f5f9;
+}
 .pay-eyebrow {
   color: #b42a0e;
   font-size: 13px;
