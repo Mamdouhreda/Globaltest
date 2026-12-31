@@ -46,7 +46,7 @@ const (
 )
 
 // browserStats are the events the browser may count through POST /event,
-// for clicks the backend can't see.
+// for what the backend can't see.
 var browserStats = map[string]bool{
 	// A link to the pricing page was clicked.
 	"pricing_click": true,
@@ -54,6 +54,9 @@ var browserStats = map[string]bool{
 	"get_pro_click": true,
 	// A "Browse it live" link under a result was clicked.
 	"live_click": true,
+	// The $1.99 offer after a paid country's result came into view. Sent once
+	// per page visit, so it counts people more than tests.
+	"offer_seen": true,
 }
 
 const (

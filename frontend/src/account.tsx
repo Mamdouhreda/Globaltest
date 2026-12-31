@@ -98,13 +98,23 @@ const countOff = readCountOff();
 // navigates away, never holds the page up, and its failures are ignored, so
 // counting can't get in the way. text/plain keeps it a simple request, with
 // no CORS preflight.
-export function countEvent(name: 'pricing_click' | 'get_pro_click' | 'live_click'): void {
+export function countEvent(name: 'pricing_click' | 'get_pro_click' | 'live_click' | 'offer_seen'): void {
   if (countOff) return;
   try {
     navigator.sendBeacon(`${API_URL}/event`, new Blob([JSON.stringify({ name })], { type: 'text/plain' }));
   } catch {
     // Counting is best effort.
   }
+}
+
+// Counts the $1.99 offer as seen, once per page visit, so running more tests
+// doesn't count the same person again. Nothing is kept in the browser for it:
+// the privacy page promises storage only for what the site needs to work.
+let offerCounted = false;
+export function countOfferSeen(): void {
+  if (offerCounted) return;
+  offerCounted = true;
+  countEvent('offer_seen');
 }
 
 // Every page loads this module, so one listener counts clicks on any link to

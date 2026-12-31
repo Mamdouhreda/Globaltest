@@ -28,6 +28,7 @@ import { refreshPlan, PassCta,
   AccountButton,
   AccountProvider,
   authHeaders,
+  countOfferSeen,
   markFreeTryUsed,
   passLink,
   startPass,
@@ -1758,6 +1759,21 @@ function App() {
     return isProCountry(region.value) && result.state === 'ok' && !result.blocked;
   });
   const offerRest = allFinished && plan === 'free' && signedIn !== null && seenPro.length > 0;
+  // Counted once part of the offer is really on screen, since the results can
+  // reach below it.
+  useEffect(() => {
+    if (!offerRest || !resultsRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        countOfferSeen();
+      },
+      { threshold: 0.5 },
+    );
+    resultsRef.current.querySelectorAll('.locked-card, .after-trial').forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [offerRest]);
   const nextLocked = NEXT_COUNTRIES.filter((value) => !(value in results));
   // Enough locked cards to fill the row.
   const lockedCards = offerRest
