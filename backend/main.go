@@ -133,6 +133,13 @@ func receiveURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Before anything is counted, so a refusal never uses up a free test.
+	if adultSite(r.Context(), target.Hostname()) {
+		countEvent(r.Context(), statTestAdultSite)
+		http.Error(w, adultSiteMessage, http.StatusForbidden)
+		return
+	}
+
 	receiveURLFargate(w, r, request.URL, request.Region, request.Video, request.Turnstile)
 }
 

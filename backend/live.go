@@ -21,9 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -426,35 +424,4 @@ func mintLiveToken(secret, sessionID, role string, expires time.Time) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(body))
 	return body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-}
-
-// familyBlocked asks Cloudflare's family resolver (1.1.1.3), which answers
-// 0.0.0.0 for adult and malware sites. browser-tester checks every site the
-// live browser opens the same way (browser-tester/filter.go); this refuses
-// one up front, before a browser is started for it. A lookup that fails lets
-// the site through to that check.
-func familyBlocked(ctx context.Context, host string) bool {
-	if _, err := netip.ParseAddr(host); err == nil {
-		return false
-	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	addrs, err := familyResolver.LookupNetIP(ctx, "ip", host)
-	if err != nil {
-		return false
-	}
-	for _, addr := range addrs {
-		if addr.Unmap().IsUnspecified() {
-			return true
-		}
-	}
-	return false
-}
-
-var familyResolver = &net.Resolver{
-	PreferGo: true,
-	Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-		var d net.Dialer
-		return d.DialContext(ctx, network, "1.1.1.3:53")
-	},
 }
