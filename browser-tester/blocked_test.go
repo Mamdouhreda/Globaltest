@@ -120,3 +120,28 @@ func TestLooksBlank(t *testing.T) {
 		}
 	}
 }
+
+func TestBlockReason(t *testing.T) {
+	cases := []struct {
+		name string
+		page pageText
+		resp pageResponse
+		want string
+	}{
+		{"cloudfront country rule", pageText{"ERROR: The request could not be satisfied", "403 ERROR\nThe request could not be satisfied.\nThe Amazon CloudFront distribution is configured to block access\nfrom your country."}, pageResponse{Status: 403}, blockReasonCountry},
+		// san.smg.sg from the US on 2 Jan: doesn't say why.
+		{"cloudfront, no reason", pageText{"ERROR: The request could not be satisfied", "403 ERROR\nThe request could not be satisfied.\nRequest blocked. We can't connect to the server for this app or website at this time. There might be too much traffic or a configuration error."}, pageResponse{Status: 403}, ""},
+		{"cloudflare 1009", pageText{"Access denied | example.com used Cloudflare to restrict access", "Error 1009\nThe owner of this website (example.com) has banned the country or region your IP address is in (US) from accessing this website."}, pageResponse{Status: 403}, blockReasonCountry},
+		{"451, empty page", pageText{"", ""}, pageResponse{Status: 451}, blockReasonCountry},
+		{"cloudflare check", pageText{"Just a moment...", "Verify you are human by completing the action below."}, pageResponse{Status: 403}, blockReasonBot},
+		{"challenge header, blank page", pageText{"", ""}, pageResponse{Status: 403, CFMitigated: "challenge"}, blockReasonBot},
+		// Cloudflare shows this for country rules and bot rules alike.
+		{"cloudflare hard block", pageText{"Attention Required! | Cloudflare", "Sorry, you have been blocked\nYou are unable to access iptvv.ca"}, pageResponse{Status: 403}, ""},
+		{"plain forbidden", pageText{"403 Forbidden", "Forbidden"}, pageResponse{Status: 403}, ""},
+	}
+	for _, c := range cases {
+		if got := blockReason(c.page, c.resp); got != c.want {
+			t.Errorf("%s: blockReason = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

@@ -278,7 +278,9 @@ func failedRefundKeys(counters []dailyCounter) []string {
 // should end with something to see.
 const freeTestLifetime = 48 * time.Hour
 
-func rememberFreeTest(ctx context.Context, testID string, keys []string) {
+// blockKey is where a block is counted if the site turns this test away
+// (repeatblock.go); empty if it isn't.
+func rememberFreeTest(ctx context.Context, testID string, keys []string, blockKey string) {
 	table := os.Getenv("RATE_LIMIT_TABLE")
 	client, err := dynamoClient(ctx)
 	if table == "" || err != nil {
@@ -287,9 +289,10 @@ func rememberFreeTest(ctx context.Context, testID string, keys []string) {
 	_, err = client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:        aws.String(table),
 		Key:              map[string]types.AttributeValue{"id": &types.AttributeValueMemberS{Value: "trialtest#" + testID}},
-		UpdateExpression: aws.String("SET refundKeys = :keys, expiresAt = :expires"),
+		UpdateExpression: aws.String("SET refundKeys = :keys, blockKey = :block, expiresAt = :expires"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":keys":    &types.AttributeValueMemberSS{Value: keys},
+			":block":   &types.AttributeValueMemberS{Value: blockKey},
 			":expires": &types.AttributeValueMemberN{Value: strconv.FormatInt(time.Now().Add(freeTestLifetime).Unix(), 10)},
 		},
 	})
@@ -300,8 +303,9 @@ func rememberFreeTest(ctx context.Context, testID string, keys []string) {
 
 // refundFreeTest gives back what a failed or blocked free test took, once:
 // the result can be polled many times, and only the first poll's update
-// matches.
-func refundFreeTest(ctx context.Context, testID string) {
+// matches. A blocked one is also counted towards showing its answer again
+// instead of repeating it.
+func refundFreeTest(ctx context.Context, testID string, blocked bool) {
 	table := os.Getenv("RATE_LIMIT_TABLE")
 	client, err := dynamoClient(ctx)
 	if table == "" || err != nil {
@@ -323,6 +327,9 @@ func refundFreeTest(ctx context.Context, testID string) {
 			log.Printf("free test: refunding %s: %v", testID, err)
 		}
 		return
+	}
+	if blocked {
+		rememberBlock(ctx, attr(out.Attributes, "blockKey"), testID)
 	}
 	keys, ok := out.Attributes["refundKeys"].(*types.AttributeValueMemberSS)
 	if !ok {

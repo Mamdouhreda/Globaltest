@@ -99,7 +99,7 @@ const countOff = readCountOff();
 // navigates away, never holds the page up, and its failures are ignored, so
 // counting can't get in the way. text/plain keeps it a simple request, with
 // no CORS preflight.
-export function countEvent(name: 'pricing_click' | 'get_pro_click' | 'live_click' | 'offer_seen'): void {
+export function countEvent(name: 'pricing_click' | 'get_pro_click' | 'live_click' | 'offer_seen' | 'home_country_click'): void {
   if (countOff) return;
   try {
     navigator.sendBeacon(`${API_URL}/event`, new Blob([JSON.stringify({ name })], { type: 'text/plain' }));

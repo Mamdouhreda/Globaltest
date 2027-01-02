@@ -28,6 +28,7 @@ import { refreshPlan, PassCta,
   AccountButton,
   AccountProvider,
   authHeaders,
+  countEvent,
   countOfferSeen,
   markFreeTryUsed,
   passLink,
@@ -37,6 +38,7 @@ import { refreshPlan, PassCta,
   usePlan,
   useSignedIn,
 } from './account';
+import { homeCountry } from './home-country';
 import './reach';
 import './styles.css';
 import { getTurnstileToken } from './turnstile';
@@ -53,6 +55,9 @@ type UrlResponse = {
   // Fargate task, which doesn't return a screenshot synchronously yet.
   taskArn?: string;
   testId?: string;
+  // No test ran: the site blocked this same one twice in the last hour, and
+  // testId is the last of those.
+  repeat?: boolean;
 };
 
 type ResultResponse = {
@@ -60,6 +65,9 @@ type ResultResponse = {
   responseTimeMs?: number;
   // The site's firewall showed our browser a block page instead of the site.
   blocked?: boolean;
+  // Why, when the block page says: a rule against the country, or a check for
+  // automated browsers.
+  blockReason?: 'country' | 'bot';
   // What the server answered for the page.
   httpStatus?: number;
   error?: string;
@@ -88,6 +96,10 @@ type RegionResult =
       // Blocked with a 451: the site turned the visit away because of where
       // it came from, rather than because it was automated.
       refused?: boolean;
+      blockReason?: 'country' | 'bot';
+      // An earlier answer shown again, instead of a test that would be blocked
+      // the same way.
+      repeat?: boolean;
       stillLoading?: boolean;
     }
   | { state: 'error'; error: string };
@@ -327,15 +339,17 @@ async function request(input: string, failure: string, init?: RequestInit, rejec
   return response;
 }
 
-async function pollResult(testId: string): Promise<ResultResponse> {
+async function pollResult(testId: string, repeat = false): Promise<ResultResponse> {
   const deadline = Date.now() + POLL_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    const response = await request(`${API_URL}/result?id=${testId}`, 'Lost contact with the test. Try again.');
+    // An earlier result is already there.
+    if (!repeat) await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    const response = await request(`${API_URL}/result?id=${testId}${repeat ? '&repeat=1' : ''}`, 'Lost contact with the test. Try again.');
     const result = (await response.json()) as ResultResponse;
     if (result.status !== 'pending') {
       return result;
     }
+    repeat = false;
   }
   throw new TestError('No result after 2 minutes. Try again.');
 }
@@ -461,6 +475,8 @@ async function runTest(
   video: boolean,
   turnstile: string | undefined,
   onStarted?: () => void,
+  // Runs even if the site just blocked the same test.
+  fresh = false,
 ): Promise<RegionResult> {
   const response = await request(`${API_URL}/url`, "Couldn't start a browser here. Try again in a moment.", {
     method: 'POST',
@@ -468,14 +484,14 @@ async function runTest(
       'Content-Type': 'application/json',
       ...(await authHeaders()),
     },
-    body: JSON.stringify({ url, region, video, turnstile }),
+    body: JSON.stringify({ url, region, video, turnstile, ...(fresh && { fresh }) }),
   }, 'Only public websites can be tested.');
 
   const data = (await response.json()) as UrlResponse;
 
   if (data.status === 'started' && data.testId) {
     onStarted?.();
-    const result = await pollResult(data.testId);
+    const result = await pollResult(data.testId, data.repeat);
     if (result.status === 'ok') {
       const refused = Boolean(result.blocked) && result.httpStatus === 451;
       return {
@@ -487,6 +503,8 @@ async function runTest(
         video: result.video,
         blocked: result.blocked,
         refused,
+        blockReason: result.blockReason,
+        repeat: data.repeat,
         stillLoading: result.stillLoading,
       };
     }
@@ -1522,13 +1540,13 @@ function App() {
     }
   }
 
-  async function runRegion(region: string, target: string, video: boolean, pass: string | undefined) {
+  async function runRegion(region: string, target: string, video: boolean, pass: string | undefined, fresh = false) {
     setResult(region, { state: 'running', startedAt: Date.now() });
     try {
-      const result = await runTest(target, region, video, pass, () => {}).catch(async (error) => {
+      const result = await runTest(target, region, video, pass, () => {}, fresh).catch(async (error) => {
         if (!(error instanceof TestError) || !isBotCheckMessage(error.message)) throw error;
         const renewed = await renewBotPass(pass, checkAreaRef.current!);
-        return runTest(target, region, video, renewed, () => {});
+        return runTest(target, region, video, renewed, () => {}, fresh);
       });
       setResult(region, result);
       // The free try is used once it showed the site; a failed or blocked
@@ -1551,7 +1569,7 @@ function App() {
     }
   }
 
-  async function retryRegion(region: string) {
+  async function retryRegion(region: string, fresh = false) {
     // Shown as running from the click, which takes the Retry button away: the
     // bot check takes a moment, and each click in it used to send a test.
     const before = results[region];
@@ -1562,7 +1580,7 @@ function App() {
       setResult(region, before);
       return;
     }
-    await runRegion(region, testedUrl, testedVideo, pass);
+    await runRegion(region, testedUrl, testedVideo, pass, fresh);
   }
 
   async function startTest(target: string, requested: string[], video: boolean, live = false) {
@@ -1720,6 +1738,15 @@ function App() {
     return result.state === 'ok' && Boolean(result.refused);
   });
   const blockedCount = resultRegions.filter((region) => isBlocked(results[region.value])).length - refusedRegions.length;
+  // Of those, the ones whose page said it was the country, and whether every
+  // other one said it was a check for automated browsers.
+  const blockedFor = (reason?: string) =>
+    resultRegions.filter((region) => {
+      const result = results[region.value];
+      return result.state === 'ok' && Boolean(result.blocked) && !result.refused && result.blockReason === reason;
+    });
+  const countryBlocked = blockedFor('country');
+  const botBlocked = blockedFor('bot');
   const slowCount = resultRegions.filter((region) => {
     const result = results[region.value];
     return result.state === 'ok' && !result.blocked && Boolean(result.stillLoading);
@@ -1786,7 +1813,12 @@ function App() {
     } else if (loaded === 0 && refusedRegions.length > 0) {
       summary = `The site refused our visit from ${listCountries(refusedRegions)}`;
     } else if (loaded === 0 && blockedCount > 0) {
-      summary = "The site's firewall blocks automated browsers, so ours was turned away. Real visitors are most likely fine";
+      summary =
+        countryBlocked.length > 0
+          ? `The site doesn't allow visitors from ${listCountries(countryBlocked)}`
+          : botBlocked.length === blockedCount
+            ? "The site checks for automated browsers, so ours was turned away. Real visitors are most likely fine"
+            : "The site blocked our visit and didn't say why";
     } else if (loaded === 0 && nonPublicSite(testedUrl)) {
       summary = "This looks like a staging or internal site, so it couldn't be opened from outside its network";
     } else if (loaded === 0) {
@@ -1812,7 +1844,7 @@ function App() {
         summary += ` · refused from ${listCountries(refusedRegions)}`;
       }
       if (blockedCount > 0) {
-        summary += ` · blocked by the site's firewall in ${blockedCount}`;
+        summary += ` · blocked in ${blockedCount}`;
       }
     }
   }
@@ -1848,6 +1880,16 @@ function App() {
     resultsRef.current.querySelectorAll('.locked-card, .after-trial').forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, [offerRest]);
+  // Nothing but blocks: offer the site's home country, where it's likeliest to
+  // open. Not when it checks for automated browsers, which stops ours anywhere.
+  const home = allFinished && plan !== null && signedIn !== null && loaded === 0 && blockedCount + refusedRegions.length > 0 && botBlocked.length === 0
+    ? homeCountry(hostName(testedUrl))
+    : undefined;
+  const homeRegion = home && COUNTRIES.find((region) => region.value === home.value && !region.soon && !(region.value in results));
+  const homeFree = homeRegion !== undefined && (plan === 'pro' || !isProCountry(homeRegion.value) || freeTry);
+  // Paying is only offered when the site said it's about the country: with no
+  // reason given, it may well block us there too.
+  const homeOffer = homeRegion && (homeFree || countryBlocked.length + refusedRegions.length > 0) ? homeRegion : undefined;
   const nextLocked = NEXT_COUNTRIES.filter((value) => !(value in results));
   // Enough locked cards to fill the row.
   const lockedCards = offerRest
@@ -2172,6 +2214,7 @@ function App() {
                   return result.state === 'ok' && !result.blocked && !result.stillLoading;
                 })}
                 onRetry={() => retryRegion(region.value)}
+                onTestAnyway={() => retryRegion(region.value, true)}
                 onFixAddress={() => {
                   setUrl(testedUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''));
                   inputRef.current?.focus({ preventScroll: true });
@@ -2194,6 +2237,38 @@ function App() {
               </p>
               <button type="button" onClick={() => tryMoreCountries(nextLocked)} className="picker-upsell-cta">
                 See the other {lockedCount} countries, $1.99
+              </button>
+            </div>
+          )}
+          {home && homeOffer && (
+            <div role="note" className="after-trial">
+              <p>
+                <strong>Try it from {inSentence(homeOffer)}.</strong>{' '}
+                {home.from === 'address'
+                  ? `${hostName(testedUrl)} looks like a site for ${inSentence(homeOffer)}, so it may open there.`
+                  : 'If the site only allows some countries, yours is the likeliest to work.'}{' '}
+                {plan === 'free' &&
+                  isProCountry(homeOffer.value) &&
+                  (homeFree
+                    ? "If it's blocked there too, you keep your free test."
+                    : 'You get every country for 48 hours, paid once, with a full refund within 7 days.')}
+              </p>
+              <button
+                type="button"
+                className="picker-upsell-cta"
+                onClick={() => {
+                  if (isSubmitting) return;
+                  countEvent('home_country_click');
+                  if (!homeFree) {
+                    tryMoreCountries([homeOffer.value]);
+                    return;
+                  }
+                  setSelected([homeOffer.value]);
+                  void startTest(testedUrl, [homeOffer.value], false);
+                }}
+              >
+                See it from {inSentence(homeOffer)}
+                {plan === 'free' ? (homeFree ? ', free' : ', $1.99') : ''}
               </button>
             </div>
           )}
@@ -2385,6 +2460,7 @@ function ResultCard({
   site,
   loadedFrom,
   onRetry,
+  onTestAnyway,
   onFixAddress,
   onTestSite,
   onZoom,
@@ -2398,6 +2474,8 @@ function ResultCard({
   // Whether this country took a free Pro-country try, which a blocked test
   // gives back.
   onRetry: () => void;
+  // Runs a test again that the site just blocked twice.
+  onTestAnyway: () => void;
   // Goes back to the address box, to correct it.
   onFixAddress: () => void;
   // Tests another address in the same countries.
@@ -2559,8 +2637,32 @@ function ResultCard({
       )}
       {blocked && !refused && (
         <p className="blocked-note">
-          {hostName(site)}'s firewall blocks automated browsers running in data centres, which is how we test, so it
-          turned ours away. This isn't a fault with your site: real visitors in {region.label} most likely see it fine.
+          {result.blockReason === 'country' ? (
+            <>
+              {hostName(site)} doesn't allow visitors from {inSentence(region)}. That's the site's own rule, and real
+              visitors there get this page too.
+              {loadedFrom.length > 0 && ` It loaded from ${listCountries(loadedFrom)}.`}
+            </>
+          ) : result.blockReason === 'bot' ? (
+            <>
+              {hostName(site)} checks for automated browsers, which is how we test, so it turned ours away. This isn't
+              a fault with the site: real visitors in {inSentence(region)} most likely see it fine.
+            </>
+          ) : (
+            <>
+              {hostName(site)} blocked our visit and didn't say why. It may not allow visitors from {inSentence(region)},
+              or it may block automated browsers, which is how we test.
+              {loadedFrom.length > 0 && ` It loaded from ${listCountries(loadedFrom)}, so the country may be the reason.`}
+            </>
+          )}
+        </p>
+      )}
+      {blocked && result.repeat && (
+        <p className="blocked-note">
+          This is the last answer: the site blocked this same test twice in the past hour, so we didn't run it again.{' '}
+          <button type="button" onClick={onTestAnyway} className="cookie-note-link">
+            Test anyway
+          </button>
         </p>
       )}
     </article>

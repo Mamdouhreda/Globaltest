@@ -41,7 +41,7 @@ func TestReceiveEventAlwaysAnswers(t *testing.T) {
 // The page's names for what it counts must be ones the backend knows, or the
 // counts are silently dropped.
 func TestBrowserStatsCoverThePage(t *testing.T) {
-	for _, name := range []string{"pricing_click", "get_pro_click", "live_click", "offer_seen"} {
+	for _, name := range []string{"pricing_click", "get_pro_click", "live_click", "offer_seen", "home_country_click"} {
 		if !browserStats[name] {
 			t.Errorf("browserStats doesn't count %q", name)
 		}

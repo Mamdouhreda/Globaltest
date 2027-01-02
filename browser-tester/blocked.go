@@ -141,6 +141,67 @@ func responseBlocked(r pageResponse) bool {
 	return strings.EqualFold(r.CFMitigated, "challenge") || r.Status == 403 || r.Status == 429 || r.Status == 451
 }
 
+// Why a page was blocked, when it can be told. Anything else is left empty: a
+// plain "Request blocked" may be a country rule or a rule against automated
+// browsers, and the visitor is told it could be either.
+const (
+	// The site turns away visitors from the country the test ran in.
+	blockReasonCountry = "country"
+	// The site checks for automated browsers, whatever country they're in.
+	blockReasonBot = "bot"
+)
+
+// countryBlockPhrases are wording from pages that refuse a whole country:
+// CloudFront's geographic restriction, Cloudflare's error 1009, and sites'
+// own notices.
+var countryBlockPhrases = []string{
+	"configured to block access from your country",
+	"has banned the country or region your ip address is in",
+	"has banned your access based on your country",
+	"not available in your country",
+	"not available in your region",
+	"not available in your location",
+	"unavailable in your country",
+	"unavailable in your region",
+}
+
+// botBlockPhrases are wording from pages that are only about telling people
+// from automated browsers.
+var botBlockPhrases = []string{
+	"verify you are human",
+	"verifying you are human",
+	"verifies you are not a bot",
+	"checking your browser before accessing",
+	"pardon our interruption",
+	"unusual traffic from your computer network",
+}
+
+// blockReason says why a blocked page was blocked. It is only asked about a
+// page already known to be blocked, so an article that mentions one of these
+// phrases is never read as a block because of it.
+func blockReason(page pageText, r pageResponse) string {
+	title := strings.ToLower(page.Title)
+	// A sentence can break over two lines, so compare with single spaces.
+	text := strings.Join(strings.Fields(strings.ToLower(page.Text)), " ")
+	if r.Status == 451 {
+		return blockReasonCountry
+	}
+	for _, phrase := range countryBlockPhrases {
+		if strings.Contains(text, phrase) || strings.Contains(title, phrase) {
+			return blockReasonCountry
+		}
+	}
+	if looksLikeChallenge(page, r) {
+		return blockReasonBot
+	}
+	for _, phrase := range botBlockPhrases {
+		if strings.Contains(text, phrase) || strings.Contains(title, phrase) {
+			return blockReasonBot
+		}
+	}
+	return ""
+}
+
 // blankShare is how much of a screenshot must be one colour for the page to
 // count as blank. Even a lone small logo covers more than the rest, so only a
 // page with nothing drawn (or just a tiny spinner) gets past it.

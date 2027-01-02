@@ -35,6 +35,8 @@ type result struct {
 	// Blocked means the page loaded but was a firewall or bot-check page,
 	// not the site: see looksBlocked and responseBlocked.
 	Blocked bool `json:"blocked,omitempty"`
+	// BlockReason is why, when the page gives it away: see blockReason.
+	BlockReason string `json:"blockReason,omitempty"`
 	// Title and HTTPStatus are what the page was, for working out later why
 	// a screenshot looks the way it does. The frontend explains a 451.
 	Title      string `json:"title,omitempty"`
@@ -111,6 +113,7 @@ func main() {
 		res.ResponseTimeMs = capture.responseTime.Milliseconds()
 		res.HasVideo = len(capture.mp4) > 0
 		res.Blocked = capture.blocked
+		res.BlockReason = capture.blockReason
 		res.Title = capture.title
 		res.HTTPStatus = capture.httpStatus
 		res.CookieBanner = len(capture.bannerPNG) > 0
@@ -154,6 +157,8 @@ type captureResult struct {
 	mp4 []byte
 	// blocked is set when the page was a firewall or bot-check page.
 	blocked bool
+	// blockReason is why it was blocked, if the page says: see blockReason.
+	blockReason string
 	// stillLoading is set when the page hadn't finished loading after
 	// loadWait, and was captured as it was then.
 	stillLoading bool
@@ -365,6 +370,10 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWa
 
 	text, response := readPage()
 	blocked := looksBlocked(text) || responseBlocked(response)
+	reason := ""
+	if blocked {
+		reason = blockReason(text, response)
+	}
 
 	// Accept a cookie banner and screenshot the page behind it, keeping the
 	// first screenshot to show the banner. A bot-check page has no banner
@@ -386,6 +395,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWa
 			png:          screenshot,
 			bannerPNG:    bannerShot,
 			blocked:      blocked,
+			blockReason:  reason,
 			stillLoading: stillLoading,
 			title:        text.Title,
 			httpStatus:   response.Status,
@@ -412,6 +422,7 @@ func captureSite(ctx context.Context, siteURL string, recordVideo bool, answerWa
 		bannerPNG:    bannerShot,
 		mp4:          mp4,
 		blocked:      blocked,
+		blockReason:  reason,
 		stillLoading: stillLoading,
 		title:        text.Title,
 		httpStatus:   response.Status,

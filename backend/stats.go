@@ -37,6 +37,9 @@ const (
 	statTestOK      = "test_ok"
 	statTestBlocked = "test_blocked"
 	statTestError   = "test_error"
+	// A test not run because the site had just blocked the same one twice: the
+	// visitor was shown that answer again (repeatblock.go).
+	statBlockRepeat = "block_repeat"
 	// A Stripe checkout was opened, and one was paid.
 	statCheckoutStarted = "checkout_started"
 	statPaid            = "paid"
@@ -58,6 +61,8 @@ var browserStats = map[string]bool{
 	// The $1.99 offer after a paid country's result came into view. Sent once
 	// per page visit, so it counts people more than tests.
 	"offer_seen": true,
+	// The "See it from <country>" button under a blocked result was pressed.
+	"home_country_click": true,
 }
 
 const (

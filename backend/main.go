@@ -36,6 +36,9 @@ type urlRequest struct {
 	Video bool `json:"video,omitempty"`
 	// Turnstile is the bot pass from POST /verify (see botpass.go).
 	Turnstile string `json:"turnstile,omitempty"`
+	// Fresh runs the test even if the site just blocked the same one twice
+	// (see repeatblock.go): the visitor pressed "Test anyway".
+	Fresh bool `json:"fresh,omitempty"`
 }
 
 type urlResponse struct {
@@ -51,6 +54,9 @@ type urlResponse struct {
 	TaskArn string `json:"taskArn,omitempty"`
 	// TestID identifies the run; poll GET /result?id=<TestID> for the outcome.
 	TestID string `json:"testId,omitempty"`
+	// Repeat means no test was started: the site blocked this same one twice
+	// in the last hour, and TestID is the last of those (repeatblock.go).
+	Repeat bool `json:"repeat,omitempty"`
 }
 
 // main registers the backend routes, then either starts a Lambda runtime
@@ -140,7 +146,7 @@ func receiveURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	receiveURLFargate(w, r, request.URL, request.Region, request.Video, request.Turnstile)
+	receiveURLFargate(w, r, request.URL, request.Region, request.Video, request.Fresh, request.Turnstile)
 }
 
 func receiveURLLocal(w http.ResponseWriter, url string, video bool) {
@@ -168,7 +174,7 @@ func receiveURLLocal(w http.ResponseWriter, url string, video bool) {
 	json.NewEncoder(w).Encode(response)
 }
 
-func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region string, video bool, turnstile string) {
+func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region string, video, fresh bool, turnstile string) {
 	cfg, ok := loadRegionConfigs()[region]
 	if !ok {
 		http.Error(w, fmt.Sprintf("unknown region %q (expected one of: %s)", region, strings.Join(testingRegions, ", ")), http.StatusBadRequest)
@@ -176,6 +182,18 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 	}
 
 	fmt.Printf("received URL (region=%s): %s\n", region, url)
+
+	// A paid video test always runs.
+	blockKey := repeatBlockKey(r.RemoteAddr, url, region)
+	if !fresh && !video {
+		if earlier := repeatedBlock(r.Context(), blockKey); earlier != "" {
+			log.Printf("repeat block: showing test %s again", earlier)
+			countEvent(r.Context(), statBlockRepeat)
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(urlResponse{Status: "started", URL: url, TestID: earlier, Repeat: true})
+			return
+		}
+	}
 
 	testID, err := newTestID()
 	if err != nil {
@@ -199,7 +217,7 @@ func receiveURLFargate(w http.ResponseWriter, r *http.Request, url, region strin
 	}
 
 	if len(grant.refundKeys) > 0 {
-		rememberFreeTest(r.Context(), testID, grant.refundKeys)
+		rememberFreeTest(r.Context(), testID, grant.refundKeys, blockKey)
 	}
 	if grant.freeTry {
 		countEvent(r.Context(), statFreeTryUsed)
@@ -240,6 +258,8 @@ type resultResponse struct {
 	// Blocked means the site's firewall showed our browser a block page
 	// instead of the site.
 	Blocked bool `json:"blocked,omitempty"`
+	// BlockReason is "country" or "bot" when the block page says why.
+	BlockReason string `json:"blockReason,omitempty"`
 	// HTTPStatus is what the server answered for the page. The frontend
 	// explains a 451, which hosts send to countries they refuse.
 	HTTPStatus int64 `json:"httpStatus,omitempty"`
@@ -302,13 +322,15 @@ func receiveResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The page stops asking once it has the outcome, so this counts each
-	// test about once.
-	countEvent(ctx, resultStat(res))
+	// test about once. One shown again (repeatblock.go) was counted already.
+	if r.URL.Query().Get("repeat") == "" {
+		countEvent(ctx, resultStat(res))
+	}
 
 	// A failed test doesn't use up a free one, and nor does one the site's
 	// firewall blocked, since it didn't show the visitor their site.
 	if res.Status == "error" || res.Blocked {
-		refundFreeTest(ctx, id)
+		refundFreeTest(ctx, id, res.Blocked)
 	}
 
 	presign := s3.NewPresignClient(client)
